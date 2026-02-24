@@ -112,8 +112,14 @@ public class EventConsumer {
     @Incoming(INGRESS_CHANNEL)
     @Blocking
     public CompletionStage<Void> consume(Message<String> message) {
-        process(message);
-        return message.ack();
+        try {
+            process(message);
+            return message.ack();
+        } catch (Exception e) {
+            // Nack the message with the exception to trigger Smallrye Reactive Messaging's DLQ mechanism
+            Log.errorf(e, "Message processing failed, nacking to trigger DLQ");
+            return message.nack(e);
+        }
     }
 
     @ActivateRequestContext
