@@ -11,6 +11,7 @@ public class User {
     private String lastName;
     private Boolean isActive;
     private Boolean isAdmin;
+    private String localeCode;
 
     public String getId() {
         return id;
@@ -66,6 +67,14 @@ public class User {
 
     public void setAdmin(Boolean admin) {
         isAdmin = admin;
+    }
+
+    public String getLocaleCode() {
+        return localeCode;
+    }
+
+    public void setLocaleCode(String localeCode) {
+        this.localeCode = localeCode;
     }
 
     @Override
