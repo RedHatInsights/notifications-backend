@@ -8,6 +8,7 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 public class DrawerUser {
 
     private String username;
+    private String localeCode;
 
     public String getUsername() {
         return username;
@@ -15,5 +16,13 @@ public class DrawerUser {
 
     public void setUsername(String username) {
         this.username = username;
+    }
+
+    public String getLocaleCode() {
+        return localeCode;
+    }
+
+    public void setLocaleCode(String localeCode) {
+        this.localeCode = localeCode;
     }
 }
