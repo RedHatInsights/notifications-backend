@@ -75,7 +75,7 @@ sample.stop(meterRegistry.timer("metric.name", Tags.of("key", "value")));
 - Health endpoints: `/health/live` and `/health/ready` (engine), `/q/health/live` and `/q/health/ready` (backend, connectors, MCP).
 - `LivenessService` in engine checks both `KafkaConsumedTotalChecker` (stalled consumption detection) and `PodRestartRequestedChecker` (Unleash-driven restart).
 - `ValkeyHealthCheck` is both `@Readiness` and `@Liveness`.
-- `HeapDumpResource` exists in backend, engine, and connector-common for on-demand heap dumps via `/api/internal/heap_dump/{hostname}`.
+- `HeapDumpResource` exists in backend and engine for on-demand heap dumps via `/internal/notifications/v1/{backend|engine}/heap_dump/{hostname}`, and in connector-common via `/heap_dump/{hostname}`.
 
 ## External Log Sinks
 

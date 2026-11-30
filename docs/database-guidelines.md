@@ -29,7 +29,7 @@ When introducing features that require initial or seed data, clearly distinguish
 
 2. **Runtime-dependent data initialization belongs in Java code**:
    - Operations that require external service calls (e.g., fetching workspace UUIDs from RBAC, resolving org-specific data) must reside in Java endpoints, startup routines, or background jobs since external service calls cannot run during schema migration.
-   - Example: Org workspace assignment queries RBAC dynamically and creates org-specific workspace records through Java repository calls during the bootstrap process (`POST /internal/workspace/bootstrap`).
+   - Example: Org workspace assignment queries RBAC dynamically and creates org-specific workspace records through Java repository calls during the bootstrap process (`POST /internal/notifications/v1/backend/workspace/bootstrap`).
 
 3. **Co-located bulk updates (Corollary)**:
    - When a migration creates a seed entity (e.g., system workspace), any bulk updates that depend only on that entity and existing table data (e.g., assigning existing system endpoints to the system workspace) should happen in the same migration script, not in a separate Java bootstrap step.

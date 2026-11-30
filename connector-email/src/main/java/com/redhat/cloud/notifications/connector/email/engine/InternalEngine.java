@@ -11,7 +11,7 @@ import org.jboss.resteasy.reactive.RestPath;
 
 import java.time.temporal.ChronoUnit;
 
-@Path("/internal")
+@Path("/internal/notifications/v1/engine")
 @RegisterRestClient(configKey = "engine")
 @Retry(delay = 1, delayUnit = ChronoUnit.SECONDS, maxRetries = 2)
 public interface InternalEngine {

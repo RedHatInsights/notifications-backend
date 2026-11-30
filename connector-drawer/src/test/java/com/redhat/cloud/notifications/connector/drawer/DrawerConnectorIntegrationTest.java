@@ -100,7 +100,7 @@ class DrawerConnectorIntegrationTest extends BaseConnectorIntegrationTest {
     @Test
     void testSuccessfulNotificationWithoutRecipient() {
         // Mock empty recipients response
-        setupMockHttpRequest("/internal/recipients-resolver", "[]", 200);
+        setupMockHttpRequest("/internal/notifications/v1/recipients-resolver", "[]", 200);
 
         JsonObject incomingPayload = buildIncomingPayload(getMockServerUrl());
 
@@ -130,7 +130,7 @@ class DrawerConnectorIntegrationTest extends BaseConnectorIntegrationTest {
         ObjectMapper objectMapper = new ObjectMapper();
         String responseBody = objectMapper.writeValueAsString(List.of(user1, user2));
 
-        setupMockHttpRequest("/internal/recipients-resolver", responseBody, 200);
+        setupMockHttpRequest("/internal/notifications/v1/recipients-resolver", responseBody, 200);
 
         JsonObject incomingPayload = buildIncomingPayload(getMockServerUrl());
 
@@ -152,7 +152,7 @@ class DrawerConnectorIntegrationTest extends BaseConnectorIntegrationTest {
     @Test
     void testFailureNotification() {
         // Mock 500 error response
-        setupMockHttpRequest("/internal/recipients-resolver", "", 500);
+        setupMockHttpRequest("/internal/notifications/v1/recipients-resolver", "", 500);
 
         JsonObject incomingPayload = buildIncomingPayload(getMockServerUrl());
 
