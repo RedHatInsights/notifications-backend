@@ -34,11 +34,14 @@ own_pr() {
 # Dispatch matrix for the analysis agent. reusable-dispatch.yml needs
 # event_payload as an object with pull_request.number and .html_url. For an
 # agent-only run (pr 0) the URL points at no real PR; nothing fetches it.
+# applied_diff is what the PR changes: the agent's checkout is the default
+# branch, and it has no GitHub access. It is empty on an agent-only run.
 emit_matrix() {
   local pr="$1" payload entry delim
   payload=$(jq -c -n --arg tag "${TARGET_TAG}" --arg from_ref "${FROM_REF}" --arg notes "${NOTES}" \
+    --arg applied "${APPLIED_DIFF:-}" \
     --argjson pr "${pr}" --arg url "https://github.com/${REPO}/pull/${pr}" \
-    '{tag: $tag, from_ref: $from_ref, release_body: $notes, pr_number: $pr,
+    '{tag: $tag, from_ref: $from_ref, release_body: $notes, applied_diff: $applied, pr_number: $pr,
       pull_request: {number: $pr, html_url: $url}}')
   entry=$(jq -n --arg agent "fullsend-release-watch" --arg repo "${REPO}" --argjson payload "${payload}" \
     '{agent: $agent, source_repo: $repo, role: "review", event_payload: $payload}')
@@ -232,8 +235,19 @@ fi
 
 # --- 6. Create or update the pull request -------------------------------
 git --no-pager diff -U0 --no-color -- .fullsend/harness > "${WORK}/harness.diff"
-gh api "repos/${REPO}/compare/${DEFAULT_BRANCH}...${BRANCH}" \
-  --jq '.files[] | [.status, .filename, .additions, .deletions] | @tsv' > "${WORK}/files.tsv"
+gh api "repos/${REPO}/compare/${DEFAULT_BRANCH}...${BRANCH}" > "${WORK}/compare.json"
+jq -r '.files[] | [.status, .filename, .additions, .deletions] | @tsv' "${WORK}/compare.json" > "${WORK}/files.tsv"
+# The PR's diff, for the analysis agent. It shares the payload's size limits
+# with the release notes (see MAX_NOTES_BYTES in collect-releases.sh), so a
+# patch that would pass the budget is replaced by a note; the file names stay.
+# An upgrade usually changes a few dozen lines (v0.58.0: 12 KB).
+APPLIED_DIFF=$(jq -r --argjson max 24000 '
+  reduce .files[] as $f ({out: "", left: $max};
+    ("diff --git a/\($f.filename) b/\($f.filename) (\($f.status))\n") as $head
+    | ($head + ($f.patch // "(no patch: binary or too large for GitHub to show)") + "\n") as $p
+    | if ($p | utf8bytelength) <= .left then .out += $p | .left -= ($p | utf8bytelength)
+      else .out += $head + "(patch left out: over the size budget)\n" end)
+  | .out' "${WORK}/compare.json")
 
 "${SCRIPT_DIR}/build-pr-body.sh" "${FROM_REF}" "${TARGET_TAG}" "${WORK}/files.tsv" \
   "${WORK}/harness.diff" > "${WORK}/pr-body.md"
