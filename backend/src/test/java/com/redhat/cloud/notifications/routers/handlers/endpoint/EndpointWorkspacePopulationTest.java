@@ -137,6 +137,46 @@ public class EndpointWorkspacePopulationTest extends DbIsolatedTest {
         );
     }
 
+    /**
+     * Updating an endpoint must not change its workspace: the update flow
+     * never touches the org ID, so it must never touch the workspace either.
+     * Backfilling unassigned endpoints is exclusively the bootstrap
+     * process' job. This test guards that invariant.
+     */
+    @Test
+    void testEndpointUpdatePreservesWorkspace() {
+        Header identityHeader = mockIdentity();
+
+        String originalName = "workspace-preserved-on-update";
+        createWebhookEndpointViaApi(identityHeader, originalName);
+
+        Endpoint before = getEndpointByName(originalName);
+        assertNotNull(before.getWorkspace(), "The endpoint should have a workspace assigned on creation");
+        UUID workspaceIdBefore = before.getWorkspace().getId();
+
+        String updatedName = originalName + "-renamed";
+        Endpoint update = new Endpoint();
+        update.setType(WEBHOOK);
+        update.setName(updatedName);
+        update.setDescription("Updated by EndpointWorkspacePopulationTest");
+        update.setEnabled(true);
+        update.setProperties(buildWebhookProperties());
+
+        given()
+            .header(identityHeader)
+            .when()
+            .contentType(JSON)
+            .pathParam("id", before.getId())
+            .body(Json.encode(endpointMapper.toDTO(update)))
+            .put("/endpoints/{id}")
+            .then()
+            .statusCode(HttpStatus.SC_OK);
+
+        Endpoint after = getEndpointByName(updatedName);
+        assertEquals(workspaceIdBefore, after.getWorkspace().getId(),
+            "Updating an endpoint must not change its workspace");
+    }
+
     // Helper methods
 
     private Header mockIdentity() {
@@ -196,6 +236,14 @@ public class EndpointWorkspacePopulationTest extends DbIsolatedTest {
         assertNotNull(endpoint.getWorkspace(), "Endpoint " + endpointId + " should have a workspace assigned");
         assertEquals(expectedWorkspaceId, endpoint.getWorkspace().getId(),
             "Endpoint " + endpointId + " should be assigned to the org's default workspace");
+    }
+
+    @Transactional
+    Endpoint getEndpointByName(String endpointName) {
+        return entityManager.createQuery(
+            "SELECT e FROM Endpoint e LEFT JOIN FETCH e.workspace WHERE e.name = :name", Endpoint.class)
+            .setParameter("name", endpointName)
+            .getSingleResult();
     }
 
     @Transactional

@@ -359,15 +359,6 @@ public class EndpointResourceCommon {
         endpoint.setAccountId(accountId);
         endpoint.setOrgId(orgId);
 
-        /*
-         * RHCLOUD-53876: org-scoped integrations are assigned to their org's
-         * default workspace when they are created. The workspace UUID comes
-         * from RBAC and the "workspace" row is created on demand if it does
-         * not exist yet. When RBAC cannot be reached, the creation fails after
-         * the retries — there is no fallback to a null workspace on purpose.
-         */
-        endpoint.setWorkspace(workspaceRepository.getOrCreateDefaultWorkspace(orgId));
-
         if (endpoint.getProperties() == null) {
             throw new BadRequestException("Properties is required");
         }
@@ -399,6 +390,19 @@ public class EndpointResourceCommon {
         endpoint.setEventTypes(endpointEventTypeRepository.fetchAndValidateEndpointsEventTypesAssociation(eventTypes, Set.of(endpoint.getType())));
 
         this.secretUtils.createSecretsForEndpoint(endpoint);
+
+        /*
+         * RHCLOUD-53876: org-scoped integrations are assigned to their org's
+         * default workspace when they are created. The workspace UUID comes
+         * from RBAC and the "workspace" row is created on demand if it does
+         * not exist yet. When RBAC cannot be reached, the creation fails after
+         * the retries — there is no fallback to a null workspace on purpose.
+         *
+         * This is deliberately the last setup step, after all input validation
+         * above: the lookup may invoke an external RBAC call and the workspace
+         * insert would be rolled back anyway if the request turned out invalid.
+         */
+        endpoint.setWorkspace(workspaceRepository.getOrCreateDefaultWorkspace(orgId));
 
         final Endpoint createdEndpoint = this.endpointRepository.createEndpoint(endpoint);
 
