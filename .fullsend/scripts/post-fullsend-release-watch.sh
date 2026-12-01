@@ -71,16 +71,27 @@ fi
 # escaped and they show as plain text.
 # A bare #123 links to this repository's issue 123, never to the fullsend
 # issue the release notes mean, so a zero-width space goes after its #.
-# owner/repo#123 and entities such as &#8212; are left as they are. This runs
-# last: the keyword patterns above look for #<digit>.
+# Entities such as &#8212; are left as they are. This runs last: the keyword
+# patterns above look for #<digit>.
+# owner/repo#123 and owner/repo@<sha> become links through redirect.github.com,
+# as Renovate does: a plain reference would add a "mentioned this" entry to the
+# fullsend issue on every upgrade PR. GitHub links nothing inside backticks, so
+# a code span holding only references is unwrapped first. The links are made
+# after the keyword patterns, which look for "Fixes owner/repo#3".
 neutralize_references() {
   local ref='(:?[[:space:]]+(([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]|https?://))'
+  local repo='[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+'
+  local one="${repo}(#[0-9]+|@[0-9a-f]{7,40})"
+  local before='(^|[^][A-Za-z0-9_./-])'
   sed -E \
+    -e "s~\`(${one}((, |,? and | )${one})*)\`~\1~g" \
     -e 's/&(#0*64;|#[xX]0*40;|commat;)/\&amp;\1/g' \
     -e ':a' -e 's/(^|[^A-Za-z0-9_])@([A-Za-z0-9_-])/\1@\xe2\x80\x8b\2/' -e 'ta' \
     -e "s~\<(c)(lose[sd]?${ref})~\1\xe2\x80\x8b\2~gI" \
     -e "s~\<(f)(ix(e[sd])?${ref})~\1\xe2\x80\x8b\2~gI" \
     -e "s~\<(r)(esolve[sd]?${ref})~\1\xe2\x80\x8b\2~gI" \
+    -e "s~${before}(${repo})#([0-9]+)~\1[\2#\3](https://redirect.github.com/\2/issues/\3)~g" \
+    -e "s~${before}(${repo})@([0-9a-f]{7,40})\>~\1[\2@\3](https://redirect.github.com/\2/commit/\3)~g" \
     -e 's~(^|[^A-Za-z0-9_&;])#([0-9])~\1#\xe2\x80\x8b\2~g'
 }
 
