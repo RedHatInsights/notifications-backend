@@ -7,7 +7,7 @@
 # The PR description has two parts: what was updated (built from the diff) and
 # what needs a human decision (written by the fullsend-release-watch agent).
 #
-# Jobs: poll -> update (opens the PR, records the proposed tag) -> harness
+# Jobs: poll -> update (opens the PR) -> harness
 # (analysis agent, edits the PR description) -> finalize (replaces the
 # placeholder if the agent did not). agent_only runs use agent-matrix instead
 # of update.
@@ -24,8 +24,12 @@
 # `repos install` writes repository variables and secrets before the PR is
 # merged. So scheduled runs stay off until RELEASE_WATCH_ENABLED is set, and
 # manual runs default to dry_run, which writes nothing to GitHub.
-# The variables have no FULLSEND_ prefix: `fullsend repos status` reports
+# RELEASE_WATCH_ENABLED has no FULLSEND_ prefix: `fullsend repos status` reports
 # unknown FULLSEND_* variables as drift.
+#
+# A run is due whenever the pin is behind the latest release and no bump PR
+# is open. Closing a bump PR without merging it does not stop the next run
+# from opening a new one.
 name: fullsend release watch
 
 on:
@@ -38,7 +42,7 @@ on:
         type: boolean
         default: true
       force:
-        description: "Propose the upgrade even if it was already proposed or a bump PR is open"
+        description: "Propose the upgrade even if a bump PR is open"
         type: boolean
         default: false
       agent_only:
@@ -84,7 +88,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          LAST_SEEN: ${{ vars.RELEASE_WATCH_LAST_TAG }}
           FORCE: ${{ github.event.inputs.force }}
           FROM_REF_OVERRIDE: ${{ github.event.inputs.from_ref }}
           AGENT_ONLY: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.agent_only == 'true' }}
