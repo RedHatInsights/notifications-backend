@@ -15,7 +15,9 @@
 #
 # Security: Jira credentials reach the poll job and are passed to the agent
 # workflow only for Jira-originated status writes. They are never put in the
-# runner-secret bundle.
+# runner-secret bundle. The jira authorization list secrets, rendered only when
+# config.yaml reads them with groups_from or accounts_from, reach the poll job
+# alone.
 #
 # Concurrency: overlapping poll cycles queue rather than cancel each other.
 name: fullsend Jira poll
