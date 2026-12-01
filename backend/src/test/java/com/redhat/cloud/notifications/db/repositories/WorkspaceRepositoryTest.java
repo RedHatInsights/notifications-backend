@@ -90,6 +90,39 @@ public class WorkspaceRepositoryTest extends DbIsolatedTest {
     }
 
     @Test
+    void testGetOrCreateDefaultWorkspace_CreatesWorkspaceFromRbacLookup() {
+        String orgId = "test-org-default-workspace";
+
+        Workspace workspace = workspaceRepository.getOrCreateDefaultWorkspace(orgId);
+
+        // The RBAC workspace lookup is disabled in tests, so the workspace ID
+        // is the deterministic UUID derived from the org ID.
+        UUID expectedWorkspaceId = UUID.nameUUIDFromBytes(
+            ("workspace-for-" + orgId).getBytes(java.nio.charset.StandardCharsets.UTF_8)
+        );
+        assertNotNull(workspace);
+        assertEquals(expectedWorkspaceId, workspace.getId());
+        assertEquals(orgId, workspace.getOrgId());
+    }
+
+    @Test
+    void testGetOrCreateDefaultWorkspace_IsIdempotent() {
+        String orgId = "test-org-default-workspace-idempotent";
+
+        Workspace workspace1 = workspaceRepository.getOrCreateDefaultWorkspace(orgId);
+        Workspace workspace2 = workspaceRepository.getOrCreateDefaultWorkspace(orgId);
+
+        assertEquals(workspace1.getId(), workspace2.getId(),
+            "Calling twice should return the same workspace");
+    }
+
+    @Test
+    void testGetOrCreateDefaultWorkspace_NullOrgIdReturnsNull() {
+        assertNull(workspaceRepository.getOrCreateDefaultWorkspace(null),
+            "System integrations (no org ID) must not get a workspace assigned");
+    }
+
+    @Test
     void testGetSystemWorkspace_ReturnsMigrationCreatedWorkspace() {
         // System workspace is created by migration V1.143.0
         Workspace workspace = workspaceRepository.getSystemWorkspace();

@@ -12,6 +12,7 @@ import com.redhat.cloud.notifications.db.repositories.EndpointEventTypeRepositor
 import com.redhat.cloud.notifications.db.repositories.EndpointRepository;
 import com.redhat.cloud.notifications.db.repositories.EventTypeRepository;
 import com.redhat.cloud.notifications.db.repositories.NotificationRepository;
+import com.redhat.cloud.notifications.db.repositories.WorkspaceRepository;
 import com.redhat.cloud.notifications.models.Application;
 import com.redhat.cloud.notifications.models.BehaviorGroup;
 import com.redhat.cloud.notifications.models.Bundle;
@@ -96,6 +97,9 @@ public class EndpointResourceCommon {
 
     @Inject
     WorkspaceUtils workspaceUtils;
+
+    @Inject
+    WorkspaceRepository workspaceRepository;
 
     @Inject
     KesselInventoryAuthorization kesselInventoryAuthorization;
@@ -354,6 +358,15 @@ public class EndpointResourceCommon {
 
         endpoint.setAccountId(accountId);
         endpoint.setOrgId(orgId);
+
+        /*
+         * RHCLOUD-53876: org-scoped integrations are assigned to their org's
+         * default workspace when they are created. The workspace UUID comes
+         * from RBAC and the "workspace" row is created on demand if it does
+         * not exist yet. When RBAC cannot be reached, the creation fails after
+         * the retries — there is no fallback to a null workspace on purpose.
+         */
+        endpoint.setWorkspace(workspaceRepository.getOrCreateDefaultWorkspace(orgId));
 
         if (endpoint.getProperties() == null) {
             throw new BadRequestException("Properties is required");

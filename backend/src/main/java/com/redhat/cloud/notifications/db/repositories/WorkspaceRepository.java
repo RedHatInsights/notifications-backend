@@ -1,5 +1,6 @@
 package com.redhat.cloud.notifications.db.repositories;
 
+import com.redhat.cloud.notifications.auth.rbac.workspace.WorkspaceUtils;
 import com.redhat.cloud.notifications.models.Workspace;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -31,6 +32,32 @@ public class WorkspaceRepository {
 
     @Inject
     EntityManager entityManager;
+
+    @Inject
+    WorkspaceUtils workspaceUtils;
+
+    /**
+     * Resolves the org's default workspace from RBAC and makes sure the
+     * "workspace" row exists, creating it if necessary. Meant to be called
+     * when an org-scoped entity is created and needs its workspace assigned.
+     *
+     * When RBAC cannot be reached, this fails after the configured retries —
+     * there is no fallback on purpose.
+     *
+     * @param orgId the org the workspace belongs to. When null (system
+     *              integrations), no workspace is assigned and null is
+     *              returned; the bootstrap process assigns the system
+     *              workspace to those later.
+     */
+    @Transactional
+    public Workspace getOrCreateDefaultWorkspace(String orgId) {
+        if (orgId == null) {
+            return null;
+        }
+
+        UUID workspaceId = workspaceUtils.getDefaultWorkspaceId(orgId);
+        return createOrGetWorkspace(workspaceId, orgId);
+    }
 
     /**
      * Create or get existing workspace by UUID for a specific org.

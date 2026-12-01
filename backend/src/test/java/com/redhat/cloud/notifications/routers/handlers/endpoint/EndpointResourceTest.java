@@ -146,6 +146,10 @@ public class EndpointResourceTest extends DbIsolatedTest {
     void beforeEach() {
         RestAssured.basePath = TestConstants.API_INTEGRATIONS_V_1_0;
         when(backendConfig.isInstantEmailsEnabled()).thenReturn(true);
+        // Any org ID without an explicit stub below gets a deterministic workspace
+        // ID because endpoint creation now auto-populates the workspace.
+        when(workspaceUtils.getDefaultWorkspaceId(anyString()))
+            .thenAnswer(invocation -> KesselTestHelper.getDeterministicWorkspaceId(invocation.getArgument(0)));
         when(workspaceUtils.getDefaultWorkspaceId(DEFAULT_ORG_ID)).thenReturn(KesselTestHelper.RBAC_DEFAULT_WORKSPACE_ID);
         mockKesselDenyAll();
     }
