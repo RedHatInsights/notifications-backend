@@ -69,6 +69,10 @@ fi
 # character after the @, which can be the character before the next @.
 # The entities &#64; &#x40; &commat; also make a mention, so their & is
 # escaped and they show as plain text.
+# A bare #123 links to this repository's issue 123, never to the fullsend
+# issue the release notes mean, so a zero-width space goes after its #.
+# owner/repo#123 and entities such as &#8212; are left as they are. This runs
+# last: the keyword patterns above look for #<digit>.
 neutralize_references() {
   local ref='(:?[[:space:]]+(([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)?#[0-9]|https?://))'
   sed -E \
@@ -76,7 +80,8 @@ neutralize_references() {
     -e ':a' -e 's/(^|[^A-Za-z0-9_])@([A-Za-z0-9_-])/\1@\xe2\x80\x8b\2/' -e 'ta' \
     -e "s~\<(c)(lose[sd]?${ref})~\1\xe2\x80\x8b\2~gI" \
     -e "s~\<(f)(ix(e[sd])?${ref})~\1\xe2\x80\x8b\2~gI" \
-    -e "s~\<(r)(esolve[sd]?${ref})~\1\xe2\x80\x8b\2~gI"
+    -e "s~\<(r)(esolve[sd]?${ref})~\1\xe2\x80\x8b\2~gI" \
+    -e 's~(^|[^A-Za-z0-9_&;])#([0-9])~\1#\xe2\x80\x8b\2~g'
 }
 
 case "${STATUS}" in
@@ -84,6 +89,10 @@ case "${STATUS}" in
     summary_shown="${SUMMARY//[$'\r\n']/ }"
     printf '%s\n' "fullsend ${TAG}: no impact (${summary_shown})"
     ANALYSIS="Nothing in the release notes needs a decision beyond this pull request. ${SUMMARY}"
+    # The changes the agent checked and found need nothing, so a reviewer can
+    # spot one it dismissed wrongly. With no body, the neutralize step below
+    # drops the trailing blank lines.
+    ANALYSIS+=$'\n\n'"${BODY}"
     ;;
   findings)
     ANALYSIS="${BODY}"
