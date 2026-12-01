@@ -3,10 +3,9 @@
 # every release between the repos.yaml pin and the latest stable release, and
 # of the fullsend-ai/agents release each one links to.
 #
-# Env: GH_TOKEN, GITHUB_OUTPUT, REPO. Optional: LAST_SEEN (last tag a PR was
-# proposed for), FORCE, AGENT_ONLY, FROM_REF_OVERRIDE (agent-only runs: use
-# this release instead of the pin, and ignore the LAST_SEEN and open-PR
-# skips), REPOS_YAML, RUNNER_TEMP.
+# Env: GH_TOKEN, GITHUB_OUTPUT, REPO. Optional: FORCE, AGENT_ONLY,
+# FROM_REF_OVERRIDE (agent-only runs: use this release instead of the pin, and
+# ignore the open-PR skip), REPOS_YAML, RUNNER_TEMP.
 # Outputs: skip, target_tag, from_ref, notes.
 set -euo pipefail
 # shellcheck source-path=SCRIPTDIR source=markers.sh
@@ -14,7 +13,6 @@ source "$(dirname "${BASH_SOURCE[0]}")/markers.sh"
 
 : "${GH_TOKEN:?}" "${GITHUB_OUTPUT:?}" "${REPO:?}"
 REPOS_YAML="${REPOS_YAML:-repos.yaml}"
-LAST_SEEN="${LAST_SEEN:-}"
 FORCE="${FORCE:-false}"
 AGENT_ONLY="${AGENT_ONLY:-false}"
 FROM_REF_OVERRIDE="${FROM_REF_OVERRIDE:-}"
@@ -63,10 +61,6 @@ for ref in "${current}" "${latest}"; do
 done
 
 ver_gt "${latest}" "${current}" || skip "fullsend_ref ${current} is not behind the latest release ${latest}"
-
-if [[ "${latest}" == "${LAST_SEEN}" && "${FORCE}" != "true" ]]; then
-  skip "an upgrade to ${latest} was already proposed"
-fi
 
 # One open bump PR at a time, so a newer release does not stack on an
 # unreviewed one. A bump PR without the marker is one a failed run left

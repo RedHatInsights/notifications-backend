@@ -252,13 +252,3 @@ echo "pull request: ${pr_url}"
 # --- 7. Hand over to the analysis agent ---------------------------------
 echo "pr_number=${pr_number}" >> "${GITHUB_OUTPUT}"
 emit_matrix "${pr_number}"
-
-# Recorded once the PR exists, not when the analysis finishes, so a PR closed
-# without merging is not proposed again every day. GITHUB_TOKEN cannot write
-# variables; the App token can. Not fatal: the PR is complete by now, and a
-# failure here would skip the analysis while the PR blocks later runs.
-# No FULLSEND_ prefix: `fullsend repos status` reports unknown FULLSEND_*
-# variables as drift.
-if ! gh variable set RELEASE_WATCH_LAST_TAG --repo "${REPO}" --body "${TARGET_TAG}"; then
-  echo "::warning::could not record ${TARGET_TAG} in RELEASE_WATCH_LAST_TAG; if ${pr_url} is closed without merging, the next run proposes ${TARGET_TAG} again"
-fi
