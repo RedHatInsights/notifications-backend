@@ -8,7 +8,7 @@
 agent: agents/fullsend-release-watch.md
 # Pinned by digest. Each upgrade PR re-pins it to the image of
 # fullsend-ai/agents harness/triage.yaml at the matching agents release.
-image: ghcr.io/fullsend-ai/fullsend-sandbox@sha256:0cf64e79147c6c75f56ae7593f96d416e8c8f1b8bbe2aaa58a056ffb78dcf41b
+image: ghcr.io/fullsend-ai/fullsend-sandbox@sha256:bbad1fb38a2345a232bf49b6edb24ac63c4210780ea63ea89f820ba328e0dea4
 policy: policies/fullsend-release-watch.yaml
 providers:
     - vertex-ai
