@@ -2,6 +2,7 @@ package com.redhat.cloud.notifications.processors.email;
 
 import com.redhat.cloud.notifications.config.EngineConfig;
 import com.redhat.cloud.notifications.models.Event;
+import com.redhat.cloud.notifications.qute.templates.mapping.Lightwell;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -50,12 +51,8 @@ public class EmailActorsResolver {
      * @return the sender that should be used for the given bundle's digest.
      */
     public String getEmailSenderForAggregation(final String bundleName) {
-        try {
-            if (isLightwellBundle(bundleName)) {
-                return engineConfig.getLightwellSender();
-            }
-        } catch (Exception e) {
-            Log.warnf(e, "Something went wrong while determining the digest email sender, falling back to default value: %s", engineConfig.getRhHccSender());
+        if (isLightwellBundle(bundleName)) {
+            return engineConfig.getLightwellSender();
         }
         return engineConfig.getRhHccSender();
     }
@@ -73,10 +70,10 @@ public class EmailActorsResolver {
     }
 
     public static boolean isLightwellApp(final String bundle, final String application) {
-        return isLightwellBundle(bundle) && "lightwell".equals(application);
+        return isLightwellBundle(bundle) && Lightwell.LIGHTWELL_APP_NAME.equals(application);
     }
 
     public static boolean isLightwellBundle(final String bundle) {
-        return "lightwell".equals(bundle);
+        return Lightwell.BUNDLE_NAME.equals(bundle);
     }
 }
