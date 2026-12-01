@@ -10,6 +10,7 @@ import com.redhat.cloud.notifications.connector.email.model.aggregation.Environm
 import com.redhat.cloud.notifications.qute.templates.IntegrationType;
 import com.redhat.cloud.notifications.qute.templates.TemplateDefinition;
 import com.redhat.cloud.notifications.qute.templates.TemplateService;
+import com.redhat.cloud.notifications.qute.templates.mapping.Lightwell;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -59,7 +60,10 @@ public class EmailAggregationProcessor {
                 .map(Map.Entry::getValue)
                 .toList();
 
-            AggregationAction action = new AggregationAction(emailAggregation.bundleName(), new AggregationActionContext(emailTitle, result, orgId));
+            // Bundle-level branding for the digest wrapper (header logo + footer). Resolved from the
+            // aggregated bundle name so the digest matches the instant-email branding for that bundle.
+            boolean useLightwellBranding = Lightwell.BUNDLE_NAME.equals(emailAggregation.bundleName());
+            AggregationAction action = new AggregationAction(emailAggregation.bundleName(), new AggregationActionContext(emailTitle, result, orgId, useLightwellBranding));
 
             try {
                 // Bundle digest template don't have any specific application or event type, to avoid confusion in Unleash, we add "daily-digest" or "weekly-digest" as application and event type.

@@ -5,5 +5,6 @@ import java.util.List;
 public record AggregationActionContext(
     String title,
     List<DailyDigestSection> items,
-    String orgId
+    String orgId,
+    boolean useLightwellBranding
 ) { }
