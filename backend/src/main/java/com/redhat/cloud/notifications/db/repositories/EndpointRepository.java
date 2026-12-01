@@ -40,6 +40,9 @@ public class EndpointRepository {
     @Inject
     EntityManager entityManager;
 
+    @Inject
+    WorkspaceRepository workspaceRepository;
+
     public void checkEndpointNameDuplicate(Endpoint endpoint) {
 
         String hql = "SELECT COUNT(*) FROM Endpoint WHERE name = :name AND orgId = :orgId";
@@ -63,6 +66,18 @@ public class EndpointRepository {
     @Transactional
     public Endpoint createEndpoint(Endpoint endpoint) {
         checkEndpointNameDuplicate(endpoint);
+        if (endpoint.getOrgId() == null) {
+            // RHCLOUD-52400: system endpoints (org_id = NULL) belong to the
+            // system workspace.
+            endpoint.setWorkspace(workspaceRepository.getOrCreateSystemWorkspace());
+        } else if (endpoint.getWorkspace() == null) {
+            // RHCLOUD-52400: org-scoped endpoints that were not already
+            // assigned a workspace by the public endpoint creation APIs (see
+            // EndpointResourceCommon#assignWorkspace) — e.g. the drawer and
+            // email subscription endpoints created through the dedicated
+            // "system" endpoints — get the org's default workspace here.
+            endpoint.setWorkspace(workspaceRepository.getOrCreateOrgWorkspace(endpoint.getOrgId()));
+        }
         entityManager.persist(endpoint);
         // If the endpoint properties are null, they won't be persisted.
         if (endpoint.getProperties() != null) {
