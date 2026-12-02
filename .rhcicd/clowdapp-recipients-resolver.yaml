@@ -221,6 +221,8 @@ objects:
           value: ${IN_MEMORY_DB_ENABLED}
         - name: VALKEY_USER_CACHE_TTL
           value: ${VALKEY_USER_CACHE_TTL}
+        - name: VALKEY_USER_CACHE_MAX_MULTI_LENGTH
+          value: ${VALKEY_USER_CACHE_MAX_MULTI_LENGTH}
 parameters:
 - name: CLOUDWATCH_ENABLED
   description: Enable Cloudwatch (or not)
@@ -348,3 +350,6 @@ parameters:
 - name: VALKEY_USER_CACHE_TTL
   description: TTL for cached IT user data in Valkey. ISO-8601 duration format.
   value: PT10M
+- name: VALKEY_USER_CACHE_MAX_MULTI_LENGTH
+  description: Maximum size in bytes of a single cached IT user-list payload in Valkey. Also the Vert.x Redis parser bulk-reply limit. Payloads larger than this are not cached.
+  value: "2097152"
