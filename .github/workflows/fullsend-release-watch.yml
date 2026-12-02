@@ -63,7 +63,7 @@ concurrency:
 jobs:
   poll:
     if: github.event_name == 'workflow_dispatch' || vars.RELEASE_WATCH_ENABLED == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -99,7 +99,7 @@ jobs:
     name: Build the agent-only matrix
     needs: poll
     if: needs.poll.outputs.skip == 'false' && github.event_name == 'workflow_dispatch' && github.event.inputs.agent_only == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
@@ -124,7 +124,7 @@ jobs:
     name: Open the upgrade PR
     needs: poll
     if: needs.poll.outputs.skip == 'false' && !(github.event_name == 'workflow_dispatch' && github.event.inputs.agent_only == 'true')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # Downloads and verifies the CLI, then runs `repos install`.
     timeout-minutes: 15
     # Holds RW_APP_CLIENT_ID and RW_APP_PRIVATE_KEY; deployment branches:
@@ -207,7 +207,7 @@ jobs:
     name: Mark analysis incomplete
     needs: [update, harness]
     if: always() && needs.update.result == 'success' && needs.update.outputs.pr_number != ''
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:
       contents: read
