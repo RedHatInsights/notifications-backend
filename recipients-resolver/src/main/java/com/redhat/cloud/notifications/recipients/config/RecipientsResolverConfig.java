@@ -43,6 +43,7 @@ public class RecipientsResolverConfig {
     private static final String KESSEL_DOMAIN = "notifications.kessel.domain";
     private static final String IN_MEMORY_DB_ENABLED = "in-memory-db.enabled";
     private static final String VALKEY_USER_CACHE_TTL = "valkey-user-cache.ttl";
+    private static final String VALKEY_MAX_MULTI_LENGTH = "valkey-user-cache.max-multi-length";
 
     /*
      * Unleash configuration
@@ -136,6 +137,21 @@ public class RecipientsResolverConfig {
     @ConfigProperty(name = VALKEY_USER_CACHE_TTL, defaultValue = "PT10M")
     Duration valkeyUserCacheTtl;
 
+    /**
+     * Maximum length, in bytes, of a single Valkey bulk reply (e.g. the serialized user list
+     * returned by a GET). The Vert.x Redis parser rejects replies larger than this. The client
+     * default is 64 KB (65535), which is too small for orgs with thousands of cached users, so it
+     * is raised to 2 MB here. Must stay below {@link Integer#MAX_VALUE} (~2 GB).
+     *
+     * <p>This value is also used as the write-side ceiling: payloads larger than this are not
+     * cached (see {@code ValkeyUserCacheService.cacheUsers}), since writing a blob that cannot be
+     * read back would only trigger the {@code ILLEGAL_STATE Redis Multi length ... exceeds the
+     * configured maxMultiLength} error on the next GET. Keeping the ceiling moderate also bounds
+     * the heap, network bandwidth and latency cost of each cache entry.
+     */
+    @ConfigProperty(name = VALKEY_MAX_MULTI_LENGTH, defaultValue = "2097152")
+    int valkeyMaxMultiLength;
+
     @PostConstruct
     void postConstruct() {
         clowderKesselAuthenticated = readClowderKesselAuthenticated(ConfigProvider.getConfig());
@@ -166,6 +182,7 @@ public class RecipientsResolverConfig {
         config.put(KESSEL_DOMAIN, getKesselDomain());
         config.put(IN_MEMORY_DB_ENABLED, isInMemoryDbEnabled());
         config.put(VALKEY_USER_CACHE_TTL, getValkeyUserCacheTtl());
+        config.put(VALKEY_MAX_MULTI_LENGTH, getValkeyMaxMultiLength());
 
         Log.info("=== Startup configuration ===");
         config.forEach((key, value) -> {
@@ -285,5 +302,9 @@ public class RecipientsResolverConfig {
 
     public Duration getValkeyUserCacheTtl() {
         return valkeyUserCacheTtl;
+    }
+
+    public int getValkeyMaxMultiLength() {
+        return valkeyMaxMultiLength;
     }
 }

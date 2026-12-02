@@ -16,6 +16,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -54,7 +55,11 @@ public class ValkeyUserCacheService {
             String connectionString = valkeyHost.get()
                     .replace("valkey://", "redis://")
                     .replace("valkeys://", "rediss://");
-            RedisOptions valkeyOptions = new RedisOptions().setConnectionString(connectionString);
+            RedisOptions valkeyOptions = new RedisOptions()
+                    .setConnectionString(connectionString)
+                    // The cached user list is stored as a single JSON blob; raise the default 64 KB
+                    // bulk-reply limit so GETs for large orgs are not rejected by the Vert.x parser.
+                    .setMaxMultiLength(config.getValkeyMaxMultiLength());
             if (connectionString.startsWith("rediss://")) {
                 valkeyOptions.getNetClientOptions().setHostnameVerificationAlgorithm("HTTPS");
             }
@@ -103,6 +108,16 @@ public class ValkeyUserCacheService {
         try {
             String key = formatKey(orgId, adminsOnly);
             String json = objectMapper.writeValueAsString(users);
+            int payloadSize = json.getBytes(StandardCharsets.UTF_8).length;
+            int maxPayloadSize = config.getValkeyMaxMultiLength();
+            if (payloadSize > maxPayloadSize) {
+                // Skip caching oversized payloads: writing a blob larger than max-multi-length
+                // would make it unreadable and trigger the Vert.x parser's
+                // "Redis Multi length ... exceeds the configured maxMultiLength" error on GET.
+                Log.infof("Skipping Valkey cache write for org %s: payload size %d bytes exceeds the configured maximum of %d bytes (%d users)",
+                        orgId, payloadSize, maxPayloadSize, users.size());
+                return;
+            }
             long ttlSeconds = config.getValkeyUserCacheTtl().toSeconds();
             // "EX" = SET with expiration in seconds (Redis/Valkey SET EX option)
             valkey.setAndAwait(List.of(key, json, "EX", String.valueOf(ttlSeconds)));
