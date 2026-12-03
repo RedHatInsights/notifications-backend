@@ -5,7 +5,6 @@ import com.redhat.cloud.notifications.qute.templates.IntegrationType;
 import com.redhat.cloud.notifications.qute.templates.TemplateDefinition;
 import com.redhat.cloud.notifications.qute.templates.mapping.SubscriptionServices;
 import email.pojo.DailyDigestSection;
-import email.pojo.EmailPendo;
 import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -15,8 +14,6 @@ import java.util.Map;
 
 import static email.TestApplicationServicesTemplate.JSON_APP_SERVICES_DEFAULT_AGGREGATION_CONTEXT;
 import static email.TestErrataTemplate.JSON_ERRATA_DEFAULT_AGGREGATION_CONTEXT;
-import static email.pojo.EmailPendo.GENERAL_PENDO_MESSAGE;
-import static email.pojo.EmailPendo.GENERAL_PENDO_TITLE;
 import static helpers.TestHelpers.DEFAULT_ORG_ID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -63,17 +60,15 @@ class TestSubscriptionServicesDailyTemplate extends EmailTemplatesRendererHelper
 
         Map<String, Object> mapData = Map.of("title", templateTitleResult, "items", result, "orgId", DEFAULT_ORG_ID);
 
-        EmailPendo emailPendo = new EmailPendo(GENERAL_PENDO_TITLE, String.format(GENERAL_PENDO_MESSAGE, environment.url()));
-
         String templateResult = generateEmailFromContextMap(globalDailyTemplateDefinition, mapData, null);
         templateResultChecks(templateResult);
-        assertFalse(templateResult.contains(emailPendo.getPendoTitle()));
-        assertFalse(templateResult.contains(emailPendo.getPendoMessage()));
+        assertFalse(templateResult.contains(pendoMessages.generalTitle()));
+        assertFalse(templateResult.contains(pendoMessages.generalMessage()));
 
-        templateResult = generateEmailFromContextMap(globalDailyTemplateDefinition, mapData, emailPendo);
+        templateResult = generateEmailFromContextMap(globalDailyTemplateDefinition, mapData, PENDO_TYPE_GENERAL);
         templateResultChecks(templateResult);
-        assertTrue(templateResult.contains(emailPendo.getPendoTitle()));
-        assertTrue(templateResult.contains(emailPendo.getPendoMessage()));
+        assertTrue(templateResult.contains(pendoMessages.generalTitle()));
+        assertTrue(templateResult.contains(pendoMessages.generalMessage()));
     }
 
     private static void templateResultChecks(String templateResult) {

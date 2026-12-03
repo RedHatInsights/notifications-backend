@@ -85,7 +85,7 @@
                     {/for}
 
                     <!-- Pendo message -->
-                    {#if pendo_message != null}
+                    {#if pendo_type != null}
                         <tr>
                             <td style="padding: 0 16px 24px 16px;">
 
@@ -97,10 +97,15 @@
                                         </td>
                                         <td style="padding: 10px 10px 10px 8px;">
                                             <p style="margin-top: 0; font-size: 16px; font-family: 'Red Hat Text', sans-serif; font-weight: 500;">
-                                                {pendo_message.pendoTitle.safe}
+                                                {#if pendo_type == 'OUTAGE'}{pendo:outageTitle}{#else}{pendo:generalTitle}{/if}
                                             </p>
                                             <p style="font-size: 16px; font-family: 'Red Hat Text', sans-serif;">
-                                                {pendo_message.pendoMessage.safe}
+                                                {#if pendo_type == 'OUTAGE'}
+                                                    {pendo:outageMessage}
+                                                {#else}
+                                                    {pendo:generalMessage}
+                                                    <p><a style="color: rgb(0, 102, 204); text-decoration-color: rgb(0, 102, 204);" href="{environment.url}/settings/integrations" target="_blank">{pendo:generalLinkLabel}<img src="https://console.redhat.com/apps/frontend-assets/email-assets/external-link-blue.png" alt="" height="14" width="14" style="vertical-align: -4px; margin-left: 4px;" /></a></p>
+                                                {/if}
                                             </p>
                                         </td>
                                     </tr>

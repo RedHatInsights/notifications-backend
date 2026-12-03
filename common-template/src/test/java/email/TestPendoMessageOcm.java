@@ -1,7 +1,6 @@
 package email;
 
 import com.redhat.cloud.notifications.ingress.Action;
-import email.pojo.EmailPendo;
 import helpers.OcmTestHelpers;
 import helpers.TestHelpers;
 import io.quarkus.test.junit.QuarkusTest;
@@ -27,18 +26,19 @@ public class TestPendoMessageOcm extends EmailTemplatesRendererHelper {
 
     @Test
     public void testInstantEmailBody() {
-        EmailPendo emailPendo = new EmailPendo("OCM_PENDO_TITLE", "OCM_PENDO_MESSAGE");
-
         Action action = OcmTestHelpers.createOcmAction("Batcave", "OSD", "<b>Batmobile</b> need a revision", "Awesome subject");
+
+        // No pendo type provided -> the pendo block must not be rendered.
         String result = generateEmailBody(CLUSTER_LIFECYCLE, action);
         commonValidations(result);
-        assertFalse(result.contains(emailPendo.getPendoTitle()));
-        assertFalse(result.contains(emailPendo.getPendoMessage()));
+        assertFalse(result.contains(pendoMessages.generalTitle()));
+        assertFalse(result.contains(pendoMessages.generalMessage()));
 
-        result = generateEmailBody(CLUSTER_LIFECYCLE, action, emailPendo, false);
+        // When a pendo type is supplied, the localized strings are resolved from the bundle.
+        result = generateEmailBody(CLUSTER_LIFECYCLE, action, PENDO_TYPE_GENERAL, false);
         commonValidations(result);
-        assertTrue(result.contains(emailPendo.getPendoTitle()));
-        assertTrue(result.contains(emailPendo.getPendoMessage()));
+        assertTrue(result.contains(pendoMessages.generalTitle()));
+        assertTrue(result.contains(pendoMessages.generalMessage()));
     }
 
     private static void commonValidations(String result) {

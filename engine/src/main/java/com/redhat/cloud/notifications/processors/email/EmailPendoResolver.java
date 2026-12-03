@@ -1,7 +1,6 @@
 package com.redhat.cloud.notifications.processors.email;
 
 import com.redhat.cloud.notifications.config.EngineConfig;
-import com.redhat.cloud.notifications.models.Environment;
 import com.redhat.cloud.notifications.models.Event;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -9,29 +8,23 @@ import jakarta.inject.Inject;
 @ApplicationScoped
 public class EmailPendoResolver {
 
-    public static String GENERAL_PENDO_MESSAGE = "You can also receive notifications on tools like Slack, Microsoft Teams, Google Chat, and more! Go to Integrations to set those up.<p><a style=\"color: rgb(0, 102, 204); text-decoration-color: rgb(0, 102, 204);\" href=\"%s/settings/integrations\" target=\"_blank\">Go to Integrations<img src=\"https://console.redhat.com/apps/frontend-assets/email-assets/external-link-blue.png\" alt=\"\" height=\"14\" width=\"14\" style=\"vertical-align: -4px; margin-left: 4px;\" /></a></p>";
-    public static String GENERAL_PENDO_TITLE = "Did you know?";
-
-    public static final String OUTAGE_PENDO_MESSAGE = "Between Aug 22, 07:19 AM UTC and Aug 26, 12:47 PM UTC, the notifications email service experienced an outage. This email was delayed from that time period.";
-    public static final String OUTAGE_PENDO_TITLE = "Outage notice";
-
     @Inject
     EngineConfig engineConfig;
 
-    @Inject
-    Environment environment;
-
-    public EmailPendo getPendoEmailMessage(final Event event, boolean forcedEmail, boolean incidentMessage) {
+    /**
+     * Decides which Pendo message, if any, should be displayed in the email. Only the
+     * {@link PendoMessageType} is returned; the (translatable) wording is resolved at render
+     * time from the {@code pendo} message bundle in {@code common-template}.
+     *
+     * @return the Pendo message type to display, or {@code null} when no Pendo message applies.
+     */
+    public PendoMessageType getPendoMessageType(final Event event, boolean forcedEmail, boolean incidentMessage) {
         if (incidentMessage) {
-            String pendoMessage = OUTAGE_PENDO_MESSAGE;
-            String pendoTitle = OUTAGE_PENDO_TITLE;
-            return new EmailPendo(pendoTitle, pendoMessage);
+            return PendoMessageType.OUTAGE;
         } else if (!isPendoMessageEnabled(event, forcedEmail)) {
             return null;
         } else {
-            String pendoMessage = String.format(GENERAL_PENDO_MESSAGE, environment.url());
-            String pendoTitle = GENERAL_PENDO_TITLE;
-            return new EmailPendo(pendoTitle, pendoMessage);
+            return PendoMessageType.GENERAL;
         }
     }
 

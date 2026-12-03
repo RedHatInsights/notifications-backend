@@ -7,8 +7,8 @@ import com.redhat.cloud.notifications.ingress.Action;
 import com.redhat.cloud.notifications.qute.templates.IntegrationType;
 import com.redhat.cloud.notifications.qute.templates.TemplateDefinition;
 import com.redhat.cloud.notifications.qute.templates.TemplateService;
+import com.redhat.cloud.notifications.qute.templates.i18n.PendoMessages;
 import email.pojo.DailyDigestSection;
-import email.pojo.EmailPendo;
 import email.pojo.Environment;
 import io.quarkus.logging.Log;
 import io.quarkus.mailer.Mail;
@@ -40,6 +40,10 @@ public abstract class EmailTemplatesRendererHelper {
 
     protected static final String COMMON_SECURED_LABEL_CHECK = "common template for secured env";
 
+    // Pendo message types (must match PendoMessageType.name() in the engine and the literals used in the templates).
+    protected static final String PENDO_TYPE_GENERAL = "GENERAL";
+    protected static final String PENDO_TYPE_OUTAGE = "OUTAGE";
+
     private static final boolean SHOULD_WRITE_ON_FILE_FOR_DEBUG = true;
     private static final boolean SHOULD_SEND_EMAIL_FOR_DEBUG = false;
 
@@ -55,6 +59,9 @@ public abstract class EmailTemplatesRendererHelper {
 
     @InjectSpy
     protected TemplateService templateService;
+
+    @Inject
+    protected PendoMessages pendoMessages;
 
     protected String eventTypeDisplayName;
 
@@ -113,14 +120,19 @@ public abstract class EmailTemplatesRendererHelper {
         return generateEmail(templateDefinition, mapAction, null, ignoreUserPreferences, locale);
     }
 
-    protected String generateEmailBody(String eventTypeStr, Action event, EmailPendo pendo, boolean ignoreUserPreferences, boolean useBetaTemplate) {
+    protected String generateEmailBody(String eventTypeStr, Action event, String pendoType, boolean ignoreUserPreferences, boolean useBetaTemplate) {
         TemplateDefinition templateDefinition = new TemplateDefinition(IntegrationType.EMAIL_BODY, getBundle(), getApp(), eventTypeStr, useBetaTemplate);
-        return generateEmail(templateDefinition, event, pendo, ignoreUserPreferences);
+        return generateEmail(templateDefinition, event, pendoType, ignoreUserPreferences);
     }
 
-    protected String generateEmailBody(String eventTypeStr, Action event, EmailPendo pendo, boolean ignoreUserPreferences) {
+    protected String generateEmailBody(String eventTypeStr, Action event, String pendoType, boolean ignoreUserPreferences) {
         TemplateDefinition templateDefinition = new TemplateDefinition(IntegrationType.EMAIL_BODY, getBundle(), getApp(), eventTypeStr);
-        return generateEmail(templateDefinition, event, pendo, ignoreUserPreferences);
+        return generateEmail(templateDefinition, event, pendoType, ignoreUserPreferences);
+    }
+
+    protected String generateEmailBody(String eventTypeStr, Action event, String pendoType, boolean ignoreUserPreferences, Locale locale) {
+        TemplateDefinition templateDefinition = new TemplateDefinition(IntegrationType.EMAIL_BODY, getBundle(), getApp(), eventTypeStr);
+        return generateEmail(templateDefinition, event, pendoType, ignoreUserPreferences, locale);
     }
 
     protected String generateDailyAggregatedEmailBody(String jsonContext) throws JsonProcessingException {
@@ -135,12 +147,12 @@ public abstract class EmailTemplatesRendererHelper {
         return generateAggregatedEmailBody(context, null, IntegrationType.EMAIL_DAILY_DIGEST_BODY, useBetaTemplate);
     }
 
-    protected String generateAggregatedEmailBody(Map<String, Object> originalContext, EmailPendo emailPendo, IntegrationType integrationType, boolean useBetaTemplate) {
+    protected String generateAggregatedEmailBody(Map<String, Object> originalContext, String pendoType, IntegrationType integrationType, boolean useBetaTemplate) {
         TemplateDefinition templateDefinition = new TemplateDefinition(integrationType, getBundle(), getApp(), null, useBetaTemplate);
         Map<String, Object> context = new HashMap<>(originalContext); // to patch immutable maps from individual test cases
         context.put("application", getApp());
 
-        String applicationSectionResult = generateEmailFromContextMap(templateDefinition, context, emailPendo);
+        String applicationSectionResult = generateEmailFromContextMap(templateDefinition, context, pendoType);
         String titleData = applicationSectionResult.split("<!-- Body section -->")[0];
         // Some application daily template such as Inventory can contain several sections
         // each section have a "Jump to details" link that have to be added in the top of aggregated daily digest email
@@ -152,21 +164,21 @@ public abstract class EmailTemplatesRendererHelper {
 
         Map<String, Object> mapData = Map.of("title", "Daily digest - Red Hat Enterprise Linux", "items", List.of(dailyDigestSection), "orgId", DEFAULT_ORG_ID);
         TemplateDefinition globalDailyTemplateDefinition = new TemplateDefinition(IntegrationType.EMAIL_DAILY_DIGEST_BUNDLE_AGGREGATION_BODY, null, null, null, useBetaTemplate);
-        return generateEmailFromContextMap(globalDailyTemplateDefinition, mapData, emailPendo);
+        return generateEmailFromContextMap(globalDailyTemplateDefinition, mapData, pendoType);
     }
 
     protected String generateDailyAggregatedEmailBody(Action action, boolean useBetaTemplate) {
         return generateDailyAggregatedEmailBody(templateService.convertActionToContextMap(action), useBetaTemplate);
     }
 
-    protected String generateEmail(TemplateDefinition templateDefinition, Action action, EmailPendo pendo) {
-        return generateEmail(templateDefinition, action, pendo, false);
+    protected String generateEmail(TemplateDefinition templateDefinition, Action action, String pendoType) {
+        return generateEmail(templateDefinition, action, pendoType, false);
     }
 
-    protected String generateEmail(TemplateDefinition templateDefinition, Object action, EmailPendo emailPendo, boolean ignoreUserPreferences, Locale locale) {
+    protected String generateEmail(TemplateDefinition templateDefinition, Object action, String pendoType, boolean ignoreUserPreferences, Locale locale) {
         Map<String, Object> additionalContext = new HashMap<>();
         additionalContext.put("environment", environment);
-        additionalContext.put("pendo_message", emailPendo);
+        additionalContext.put("pendo_type", pendoType);
         additionalContext.put("ignore_user_preferences", ignoreUserPreferences);
         additionalContext.put("action", action);
         additionalContext.put("source", getSourceEntry());
@@ -176,10 +188,10 @@ public abstract class EmailTemplatesRendererHelper {
         return result;
     }
 
-    protected String generateEmail(TemplateDefinition templateDefinition, Object action, EmailPendo emailPendo, boolean ignoreUserPreferences) {
+    protected String generateEmail(TemplateDefinition templateDefinition, Object action, String pendoType, boolean ignoreUserPreferences) {
         Map<String, Object> additionalContext = new HashMap<>();
         additionalContext.put("environment", environment);
-        additionalContext.put("pendo_message", emailPendo);
+        additionalContext.put("pendo_type", pendoType);
         additionalContext.put("ignore_user_preferences", ignoreUserPreferences);
         additionalContext.put("action", action);
         additionalContext.put("source", getSourceEntry());
@@ -189,12 +201,12 @@ public abstract class EmailTemplatesRendererHelper {
         return result;
     }
 
-    protected String generateEmailFromContextMap(TemplateDefinition templateDefinition, Map<String, Object> context, EmailPendo emailPendo) {
+    protected String generateEmailFromContextMap(TemplateDefinition templateDefinition, Map<String, Object> context, String pendoType) {
         Map<String, Object> action =  Map.of("context", context, "bundle", getBundle(), "timestamp", LocalDateTime.now());
 
         Map<String, Object> additionalContext = new HashMap<>();
         additionalContext.put("environment", environment);
-        additionalContext.put("pendo_message", emailPendo);
+        additionalContext.put("pendo_type", pendoType);
         additionalContext.put("ignore_user_preferences", false);
         additionalContext.put("action", action);
 

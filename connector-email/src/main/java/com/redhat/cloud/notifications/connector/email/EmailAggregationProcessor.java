@@ -136,7 +136,7 @@ public class EmailAggregationProcessor {
         additionalContext.put("environment", environment);
         additionalContext.put("ignore_user_preferences", false);
         additionalContext.put("action", action);
-        additionalContext.put("pendo_message", null);
+        additionalContext.put("pendo_type", null);
         return additionalContext;
     }
 }
