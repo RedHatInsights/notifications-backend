@@ -55,9 +55,6 @@ agents:
         env:
             runner:
                 GITHUB_SIGNED_COMMITS: "true"
-    - name: fullsend-release-watch
-      source: harness/fullsend-release-watch.yaml
-      model: google-vertex/gemini-3.8-flash
 authorization:
     - provider: jira
       write:
