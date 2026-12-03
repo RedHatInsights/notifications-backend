@@ -254,7 +254,7 @@ public class EmailAggregationProcessor extends SystemEndpointTypeProcessor {
              * need to pass them again for the aggregated email.
              */
             final EmailNotification emailNotification = new EmailNotification(
-                emailActorsResolver.getEmailSender(aggregatorEvent),
+                emailActorsResolver.getEmailSenderForAggregation(bundle.getName()),
                 aggregatorEvent.getOrgId(),
                 recipientSettings,
                 recipientsUsernames,

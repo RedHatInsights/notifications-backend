@@ -56,6 +56,22 @@ class EmailActorsResolverTest {
         assertEquals(engineConfig.getLightwellSender(), emailActorsResolver.getEmailSender(event), "unexpected email sender returned from the function under test");
     }
 
+    /**
+     * Tests that the Lightwell sender is returned for a Lightwell bundle digest aggregation.
+     */
+    @Test
+    void testLightwellEmailSenderForAggregation() {
+        assertEquals(engineConfig.getLightwellSender(), emailActorsResolver.getEmailSenderForAggregation("lightwell"), "unexpected digest email sender returned from the function under test");
+    }
+
+    /**
+     * Tests that the default "Red Hat Hybrid Cloud Console" sender is returned for a non-Lightwell bundle digest aggregation.
+     */
+    @Test
+    void testDefaultEmailSenderForAggregation() {
+        assertEquals(engineConfig.getRhHccSender(), emailActorsResolver.getEmailSenderForAggregation("rhel"), "unexpected digest email sender returned from the function under test");
+    }
+
     private static Event buildEvent(String sourceEnvironment, String bundleName, String appName) {
 
         Bundle bundle = new Bundle();

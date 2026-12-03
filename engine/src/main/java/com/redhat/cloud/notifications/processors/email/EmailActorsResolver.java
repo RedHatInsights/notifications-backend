@@ -2,6 +2,7 @@ package com.redhat.cloud.notifications.processors.email;
 
 import com.redhat.cloud.notifications.config.EngineConfig;
 import com.redhat.cloud.notifications.models.Event;
+import com.redhat.cloud.notifications.qute.templates.mapping.Lightwell;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -37,6 +38,25 @@ public class EmailActorsResolver {
         return engineConfig.getRhHccSender();
     }
 
+    /**
+     * Determines the email sender for an aggregated (daily/weekly digest) email.
+     * <p>
+     * Unlike instant emails, a digest is triggered by a synthetic aggregator event whose
+     * bundle/application is always {@code console}/{@code notifications}, so
+     * {@link #getEmailSender(Event)} cannot detect the originating bundle. Digests are grouped
+     * per bundle (see {@code EmailAggregationProcessor#processBundleAggregation}), so the sender
+     * can be resolved from the aggregated bundle name instead.
+     *
+     * @param bundleName the name of the bundle the digest is being generated for.
+     * @return the sender that should be used for the given bundle's digest.
+     */
+    public String getEmailSenderForAggregation(final String bundleName) {
+        if (isLightwellBundle(bundleName)) {
+            return engineConfig.getLightwellSender();
+        }
+        return engineConfig.getRhHccSender();
+    }
+
     private String getOCMEmailSender(Event event) {
         if (STAGE_ENVIRONMENT.equals(event.getSourceEnvironment())) {
             return engineConfig.getRhOpenshiftSenderStage();
@@ -50,6 +70,10 @@ public class EmailActorsResolver {
     }
 
     public static boolean isLightwellApp(final String bundle, final String application) {
-        return "lightwell".equals(bundle) && "lightwell".equals(application);
+        return isLightwellBundle(bundle) && Lightwell.LIGHTWELL_APP_NAME.equals(application);
+    }
+
+    public static boolean isLightwellBundle(final String bundle) {
+        return Lightwell.BUNDLE_NAME.equals(bundle);
     }
 }
