@@ -165,6 +165,15 @@ public class TestRbacTemplate extends EmailTemplatesRendererHelper {
         assertTrue(result.contains("User Access - Console"));
     }
 
+    @Test
+    void testGroupCreatedSubjectInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        eventTypeDisplayName = "Group created";
+        String result = generateEmailSubject(GROUP_CREATED, action, Locale.FRENCH);
+        // The "Instant notification" prefix is translated via the layout bundle; the display names are data.
+        assertEquals("Notification instantanée - Group created - User Access - Console", result);
+    }
+
     private void testBody(String eventType, String result, boolean useBetaTemplate) {
         switch (eventType) {
             case RH_NEW_ROLE_AVAILABLE:

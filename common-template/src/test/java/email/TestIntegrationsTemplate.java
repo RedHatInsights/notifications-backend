@@ -49,6 +49,13 @@ public class TestIntegrationsTemplate extends EmailTemplatesRendererHelper {
         assertEquals("Instant notification - Integration disabled - Integrations - Console", result);
     }
 
+    @Test
+    void testIntegrationDisabledSubjectInFrench() {
+        Action action = buildIntegrationDisabledAction("HTTP_4XX", "", 1, 401);
+        String result = generateEmailSubject(INTEGRATIONS_INTEGRATION_DISABLED, action, Locale.FRENCH);
+        // The "Instant notification" prefix is translated via the layout bundle; the display names are data.
+        assertEquals("Notification instantanée - Integration disabled - Integrations - Console", result);
+    }
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
