@@ -125,9 +125,9 @@ public class EmailProcessor extends SystemEndpointTypeProcessor {
         final boolean ignoreUserPreferences = recipientSettings.stream().filter(RecipientSettings::isIgnoreUserPreferences).count() > 0;
 
         // we don't want to include outage pendo message this time
-        EmailPendo pendoMessage = emailPendoResolver.getPendoEmailMessage(event, ignoreUserPreferences, false);
+        PendoMessageType pendoMessageType = emailPendoResolver.getPendoMessageType(event, ignoreUserPreferences, false);
 
-        Map<String, Object> eventData = convertEventAsDataMap(event, pendoMessage, ignoreUserPreferences);
+        Map<String, Object> eventData = convertEventAsDataMap(event, pendoMessageType, ignoreUserPreferences);
 
         // Prepare all the data to be sent to the connector.
         final EmailNotification emailNotification = new EmailNotification(
@@ -155,10 +155,10 @@ public class EmailProcessor extends SystemEndpointTypeProcessor {
         connectorSender.send(event, endpoint, payload);
     }
 
-    protected Map<String, Object> convertEventAsDataMap(Event event, EmailPendo pendoMessage, boolean ignoreUserPreferences) {
+    protected Map<String, Object> convertEventAsDataMap(Event event, PendoMessageType pendoMessageType, boolean ignoreUserPreferences) {
         JsonObject data = baseTransformer.toJsonObject(event);
         data.put("environment", JsonObject.mapFrom(environment));
-        data.put("pendo_message", pendoMessage);
+        data.put("pendo_type", pendoMessageType == null ? null : pendoMessageType.name());
         data.put("ignore_user_preferences", ignoreUserPreferences);
         data.put("orgId", event.getOrgId());
 

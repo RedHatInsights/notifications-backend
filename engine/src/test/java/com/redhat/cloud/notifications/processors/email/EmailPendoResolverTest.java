@@ -3,7 +3,6 @@ package com.redhat.cloud.notifications.processors.email;
 import com.redhat.cloud.notifications.config.EngineConfig;
 import com.redhat.cloud.notifications.models.Application;
 import com.redhat.cloud.notifications.models.Bundle;
-import com.redhat.cloud.notifications.models.Environment;
 import com.redhat.cloud.notifications.models.Event;
 import com.redhat.cloud.notifications.models.EventType;
 import io.quarkus.test.junit.QuarkusTest;
@@ -13,10 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import static com.redhat.cloud.notifications.processors.email.EmailPendoResolver.GENERAL_PENDO_MESSAGE;
-import static com.redhat.cloud.notifications.processors.email.EmailPendoResolver.GENERAL_PENDO_TITLE;
-import static com.redhat.cloud.notifications.processors.email.EmailPendoResolver.OUTAGE_PENDO_MESSAGE;
-import static com.redhat.cloud.notifications.processors.email.EmailPendoResolver.OUTAGE_PENDO_TITLE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.when;
@@ -30,27 +25,22 @@ class EmailPendoResolverTest {
     @InjectSpy
     EngineConfig engineConfig;
 
-    @Inject
-    Environment environment;
-
     /**
-     * Tests default pendo message.
+     * Tests the default (general) pendo message type.
      */
     @Test
     void testDefaultEmailPendoMessage() {
         Event event = buildEvent(null, "rhel", "policies");
-        assertEquals(String.format(GENERAL_PENDO_MESSAGE, environment.url(), environment.url()), emailPendoResolver.getPendoEmailMessage(event, false, false).getPendoMessage(), "unexpected email pendo message returned from the function under test");
-        assertEquals(GENERAL_PENDO_TITLE, emailPendoResolver.getPendoEmailMessage(event, false, false).getPendoTitle(), "unexpected email pendo title returned from the function under test");
-        assertNull(emailPendoResolver.getPendoEmailMessage(event, true, false), "current pendo message should not be generated in case of forced email (ignoreUserPreferences)");
+        assertEquals(PendoMessageType.GENERAL, emailPendoResolver.getPendoMessageType(event, false, false), "unexpected pendo message type returned from the function under test");
+        assertNull(emailPendoResolver.getPendoMessageType(event, true, false), "general pendo message type should not be generated in case of forced email (ignoreUserPreferences)");
     }
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void testDefaultEmailPendoMessageOutage(boolean ignoreUserPreferences) {
         Event event = buildEvent(null, "rhel", "policies");
-        assertEquals(String.format(OUTAGE_PENDO_MESSAGE, environment.url()), emailPendoResolver.getPendoEmailMessage(event, ignoreUserPreferences, true).getPendoMessage(), "unexpected email pendo message returned from the function under test");
-        assertEquals(OUTAGE_PENDO_TITLE, emailPendoResolver.getPendoEmailMessage(event, ignoreUserPreferences, true).getPendoTitle(), "unexpected email pendo title returned from the function under test");
-        assertEquals(OUTAGE_PENDO_TITLE, emailPendoResolver.getPendoEmailMessage(event, ignoreUserPreferences, true).getPendoTitle(), "unexpected email pendo title returned from the function under test");
+        // The outage (incident) message is always returned regardless of the forced email flag.
+        assertEquals(PendoMessageType.OUTAGE, emailPendoResolver.getPendoMessageType(event, ignoreUserPreferences, true), "unexpected pendo message type returned from the function under test");
     }
 
     @ParameterizedTest
@@ -59,30 +49,32 @@ class EmailPendoResolverTest {
         when(engineConfig.isEmailsOnlyModeEnabled()).thenReturn(true);
 
         Event event = buildEvent(null, "rhel", "policies");
-        assertNull(emailPendoResolver.getPendoEmailMessage(event, ignoreUserPreferences, false), "unexpected email pendo message returned from the function under test");
+        assertNull(emailPendoResolver.getPendoMessageType(event, ignoreUserPreferences, false), "no general pendo message type should be generated in emails-only mode");
+        // The outage message is not suppressed by the emails-only mode.
+        assertEquals(PendoMessageType.OUTAGE, emailPendoResolver.getPendoMessageType(event, ignoreUserPreferences, true), "outage pendo message type should still be generated in emails-only mode");
     }
 
     /**
-     * Tests OCM pendo message.
+     * Tests that no general pendo message is shown for OCM events.
      */
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void testOpenshiftClusterManagerPendoMessage(boolean ignoreUserPreferences) {
         Event event = buildEvent("prod", "openshift", "cluster-manager");
-        assertNull(emailPendoResolver.getPendoEmailMessage(event, ignoreUserPreferences, false), "unexpected email pendo message returned from the function under test");
+        assertNull(emailPendoResolver.getPendoMessageType(event, ignoreUserPreferences, false), "no general pendo message type should be generated for OCM events");
 
         event = buildEvent("stage", "openshift", "cluster-manager");
-        assertNull(emailPendoResolver.getPendoEmailMessage(event, ignoreUserPreferences, false), "unexpected email pendo message returned from the function under test");
+        assertNull(emailPendoResolver.getPendoMessageType(event, ignoreUserPreferences, false), "no general pendo message type should be generated for OCM events");
     }
 
     /**
-     * Tests that the pendo message is not shown for Lightwell events.
+     * Tests that no general pendo message is shown for Lightwell events.
      */
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void testLightwellPendoMessage(boolean ignoreUserPreferences) {
         Event event = buildEvent(null, "lightwell", "lightwell");
-        assertNull(emailPendoResolver.getPendoEmailMessage(event, ignoreUserPreferences, false), "unexpected email pendo message returned from the function under test");
+        assertNull(emailPendoResolver.getPendoMessageType(event, ignoreUserPreferences, false), "no general pendo message type should be generated for Lightwell events");
     }
 
     private static Event buildEvent(String sourceEnvironment, String bundleName, String appName) {

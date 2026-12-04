@@ -5,7 +5,6 @@ import com.redhat.cloud.notifications.qute.templates.IntegrationType;
 import com.redhat.cloud.notifications.qute.templates.TemplateDefinition;
 import com.redhat.cloud.notifications.qute.templates.TemplateService;
 import email.pojo.DailyDigestSection;
-import email.pojo.EmailPendo;
 import helpers.TestHelpers;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.mockito.InjectSpy;
@@ -20,8 +19,6 @@ import static email.TestAdvisorTemplate.JSON_ADVISOR_DEFAULT_AGGREGATION_CONTEXT
 import static email.TestInventoryTemplate.JSON_INVENTORY_FULL_AGGREGATION_CONTEXT;
 import static email.TestPatchTemplate.JSON_PATCH_DEFAULT_AGGREGATION_CONTEXT;
 import static email.TestResourceOptimizationTemplate.JSON_RESOURCE_OPTIMIZATION_DEFAULT_AGGREGATION_CONTEXT;
-import static email.pojo.EmailPendo.GENERAL_PENDO_MESSAGE;
-import static email.pojo.EmailPendo.GENERAL_PENDO_TITLE;
 import static helpers.TestHelpers.DEFAULT_ORG_ID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -82,8 +79,6 @@ public class TestRhelDailyTemplate extends EmailTemplatesRendererHelper {
         TemplateDefinition globalDailyTemplateDefinition = new TemplateDefinition(IntegrationType.EMAIL_DAILY_DIGEST_BUNDLE_AGGREGATION_BODY, null, null, null, useBetaTemplate);
         TemplateDefinition globalDailyTitleTemplateDefinition = new TemplateDefinition(IntegrationType.EMAIL_DAILY_DIGEST_BUNDLE_AGGREGATION_TITLE, null, null, null);
 
-        EmailPendo emailPendo = new EmailPendo(GENERAL_PENDO_TITLE, String.format(GENERAL_PENDO_MESSAGE, environment.url()));
-
         Map<String, Object> mapDataTitle = Map.of("source", Map.of("bundle", Map.of("display_name", "Red Hat Enterprise Linux")));
 
         String templateTitleResult = templateService.renderTemplateWithCustomDataMap(globalDailyTitleTemplateDefinition, mapDataTitle);
@@ -93,13 +88,13 @@ public class TestRhelDailyTemplate extends EmailTemplatesRendererHelper {
 
         String templateResult = generateEmailFromContextMap(globalDailyTemplateDefinition, mapData, null);
         templateResultChecks(templateResult);
-        assertFalse(templateResult.contains(emailPendo.getPendoTitle()));
-        assertFalse(templateResult.contains(emailPendo.getPendoMessage()));
+        assertFalse(templateResult.contains(pendoMessages.generalTitle()));
+        assertFalse(templateResult.contains(pendoMessages.generalMessage()));
 
-        templateResult = generateEmailFromContextMap(globalDailyTemplateDefinition, mapData, emailPendo);
+        templateResult = generateEmailFromContextMap(globalDailyTemplateDefinition, mapData, PENDO_TYPE_GENERAL);
         templateResultChecks(templateResult);
-        assertTrue(templateResult.contains(emailPendo.getPendoTitle()));
-        assertTrue(templateResult.contains(emailPendo.getPendoMessage()));
+        assertTrue(templateResult.contains(pendoMessages.generalTitle()));
+        assertTrue(templateResult.contains(pendoMessages.generalMessage()));
         return templateResult;
     }
 

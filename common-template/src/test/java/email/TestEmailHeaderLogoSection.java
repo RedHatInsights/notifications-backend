@@ -120,7 +120,7 @@ class TestEmailHeaderLogoSection {
     private String render(String templateContent) {
         Map<String, Object> context = new HashMap<>();
         context.put("environment", environment);
-        context.put("pendo_message", null);
+        context.put("pendo_type", null);
         context.put("action", Map.of(
             "orgId", "12345",
             "context", Map.of("title", "Daily digest", "orgId", "12345", "items", List.of())
@@ -131,7 +131,7 @@ class TestEmailHeaderLogoSection {
     private String renderDaily(String templateContent, boolean useLightwellBranding) {
         Map<String, Object> context = new HashMap<>();
         context.put("environment", environment);
-        context.put("pendo_message", null);
+        context.put("pendo_type", null);
         context.put("action", Map.of(
             "orgId", "12345",
             "context", Map.of(

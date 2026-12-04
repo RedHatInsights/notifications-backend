@@ -266,7 +266,7 @@ public class TemplateResource {
 
             Map<String, Object> additionalContext = new HashMap<>();
             additionalContext.put("environment", environment);
-            additionalContext.put("pendo_message", null);
+            additionalContext.put("pendo_type", null);
             additionalContext.put("ignore_user_preferences", null);
             additionalContext.put("action", actionAsMap);
 

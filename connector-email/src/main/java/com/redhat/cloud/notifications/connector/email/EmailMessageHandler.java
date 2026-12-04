@@ -254,7 +254,7 @@ public class EmailMessageHandler extends MessageHandler {
     private String renderInstantEmail(EmailNotification emailNotification, IntegrationType integrationType, Locale locale) {
         Map<String, Object> additionalContext = new HashMap<>();
         additionalContext.put("environment", emailNotification.eventData().get("environment"));
-        additionalContext.put("pendo_message", emailNotification.eventData().get("pendo_message"));
+        additionalContext.put("pendo_type", emailNotification.eventData().get("pendo_type"));
         additionalContext.put("ignore_user_preferences", emailNotification.eventData().get("ignore_user_preferences"));
         additionalContext.put("action", emailNotification.eventData());
         additionalContext.put("source", emailNotification.eventData().get("source"));
