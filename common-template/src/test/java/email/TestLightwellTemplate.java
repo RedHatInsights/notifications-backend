@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 import static com.redhat.cloud.notifications.qute.templates.mapping.Lightwell.LIGHTWELL_JAVA_REMEDIATED_EVENT_TYPE;
+import static com.redhat.cloud.notifications.qute.templates.mapping.Lightwell.LIGHTWELL_SUBMISSION_RECEIVED_EVENT_TYPE;
 import static helpers.TestHelpers.DEFAULT_ORG_ID;
 import static helpers.TestHelpers.HCC_LOGO_TARGET;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -135,6 +136,67 @@ public class TestLightwellTemplate extends EmailTemplatesRendererHelper {
 
         assertTrue(result.contains("This email was sent by Lightwell, it is critical or requires action."));
         assertFalse(result.contains("Manage email preferences"));
+    }
+
+    @Test
+    public void testSubmissionReceivedEmailTitle() {
+        Action action = createSubmissionReceivedAction("Acme Corp", "123456", "sub-42", "https://console.redhat.com/lightwell/submissions/sub-42");
+        eventTypeDisplayName = "Submission received";
+
+        String result = generateEmailSubject(LIGHTWELL_SUBMISSION_RECEIVED_EVENT_TYPE, action);
+        assertEquals("New Lightwell submission to process from Acme Corp", result);
+    }
+
+    @Test
+    public void testSubmissionReceivedEmailTitleFallsBackToCustomerId() {
+        Action action = createSubmissionReceivedAction(null, "123456", "sub-42", "https://console.redhat.com/lightwell/submissions/sub-42");
+        eventTypeDisplayName = "Submission received";
+
+        String result = generateEmailSubject(LIGHTWELL_SUBMISSION_RECEIVED_EVENT_TYPE, action);
+        assertEquals("New Lightwell submission to process from 123456", result);
+    }
+
+    @Test
+    public void testSubmissionReceivedEmailBody() {
+        Action action = createSubmissionReceivedAction("Acme Corp", "123456", "sub-42", "https://console.redhat.com/lightwell/submissions/sub-42");
+        eventTypeDisplayName = "Submission received";
+        String result = generateEmailBody(LIGHTWELL_SUBMISSION_RECEIVED_EVENT_TYPE, action, false);
+
+        assertTrue(result.contains(LIGHTWELL_LOGO));
+        assertTrue(result.contains("New submission to process"));
+
+        // Customer identity
+        assertTrue(result.contains("Acme Corp"));
+        assertTrue(result.contains("123456"));
+
+        // The submission link lives only in the CTA button
+        assertTrue(result.contains("href=\"https://console.redhat.com/lightwell/submissions/sub-42\""));
+
+        // Internal TAM footer, no preference management link
+        assertTrue(result.contains("Technical Account Managers for this customer"));
+        assertFalse(result.contains("Manage email preferences"));
+    }
+
+    private static Action createSubmissionReceivedAction(String customerName, String customerId, String submissionId, String submissionUrl) {
+        Context.ContextBuilder contextBuilder = new Context.ContextBuilder();
+        if (customerName != null) {
+            contextBuilder.withAdditionalProperty("customer_name", customerName);
+        }
+        contextBuilder.withAdditionalProperty("customer_id", customerId);
+        if (submissionId != null) {
+            contextBuilder.withAdditionalProperty("submission_id", submissionId);
+        }
+        contextBuilder.withAdditionalProperty("submission_url", submissionUrl);
+
+        Action action = new Action();
+        action.setBundle("lightwell");
+        action.setApplication("lightwell");
+        action.setTimestamp(LocalDateTime.now());
+        action.setEventType(LIGHTWELL_SUBMISSION_RECEIVED_EVENT_TYPE);
+        action.setOrgId(DEFAULT_ORG_ID);
+        action.setContext(contextBuilder.build());
+        action.setEvents(List.of());
+        return action;
     }
 
     private static Action createLightwellActionWithReleases(List<Map<String, Object>> releases) {
