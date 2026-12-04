@@ -1,0 +1,36 @@
+{@boolean renderTitleRightPart=false}
+{@boolean renderHeaderTitle=false}
+{#include email/Common/insightsEmailBody}
+{#content-header-logo}
+    <a href="https://console.redhat.com/lightwell" target="_blank">
+        <img src="https://console.redhat.com/apps/frontend-assets/email-assets/Logo_lightwell_dark.png" alt="Lightwell logo" width="340" />
+    </a>
+{/content-header-logo}
+{#content-title}
+    New submission to process
+{/content-title}
+{#content-body}
+<p style="{body-section-p-style}">
+    A new submission was uploaded in Lightwell by <strong>{action.context.customer_name.or(action.context.customer_id)}</strong>.
+    As a Technical Account Manager for this customer, please review and process it.
+</p>
+<table style="{body-section-table-style}">
+    <tbody style="{body-section-table-tbody-style}">
+        <tr>
+            <td style="{body-section-table-td-style}">Customer</td>
+            <td style="{body-section-table-td-style}">{action.context.customer_name.or(action.context.customer_id)}</td>
+        </tr>
+        <tr>
+            <td style="{body-section-table-td-style}">Customer ID</td>
+            <td style="{body-section-table-td-style}">{action.context.customer_id}</td>
+        </tr>
+    </tbody>
+</table>
+{/content-body}
+{#content-footer}
+    This email was sent by Lightwell to the Technical Account Managers for this customer.<br/>
+    You are receiving it automatically because a customer you support uploaded a new submission.
+{/content-footer}
+{#content-button-href}{action.context.submission_url}{/content-button-href}
+{#content-button-service-name}submission{/content-button-service-name}
+{/include}
