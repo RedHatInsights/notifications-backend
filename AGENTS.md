@@ -79,7 +79,7 @@ All endpoints (integrations) are associated with a workspace for RBAC tenant iso
 
 **Bootstrap Process**: For endpoints without workspace assignments, use the internal admin endpoint:
 ```bash
-POST /internal/workspace/bootstrap
+POST /internal/notifications/v1/backend/workspace/bootstrap
 ```
 
 This one-time operation:

@@ -72,8 +72,8 @@
 
 ## Internal Validation Endpoint
 
-- `/api/internal/validation/baet` validates bundle/application/event-type triplets.
-- `/api/internal/validation/message` and `/api/internal/validation/console-cloud-event` validate incoming message payloads using `Parser.validate()` and `ConsoleCloudEventParser.validate()` respectively. Errors return `MessageValidationResponse` with a `Map<String, List<String>>` of field-to-error-messages.
+- `/internal/notifications/v1/backend/validation/baet` validates bundle/application/event-type triplets.
+- `/internal/notifications/v1/backend/validation/message` and `/internal/notifications/v1/backend/validation/console-cloud-event` validate incoming message payloads using `Parser.validate()` and `ConsoleCloudEventParser.validate()` respectively. Errors return `MessageValidationResponse` with a `Map<String, List<String>>` of field-to-error-messages.
 
 ## Verification
 

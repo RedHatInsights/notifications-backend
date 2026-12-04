@@ -15,7 +15,7 @@ public interface GeneralCommunicationsService {
      * Triggers a general communication via email to Red Hat customers.
      * @return the response body received from the engine.
      */
-    @Path(Constants.API_INTERNAL + "/general-communications/send")
+    @Path(Constants.API_INTERNAL_NOTIFICATIONS_ENGINE_V1 + "/general-communications/send")
     @POST
     @Produces(MediaType.APPLICATION_JSON)
     @Retry(maxRetries = 3)

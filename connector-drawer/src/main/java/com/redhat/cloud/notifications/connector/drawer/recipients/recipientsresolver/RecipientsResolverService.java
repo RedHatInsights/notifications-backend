@@ -15,7 +15,7 @@ import java.util.Set;
 public interface RecipientsResolverService {
 
     @PUT
-    @Path("/internal/recipients-resolver")
+    @Path("/internal/notifications/v1/recipients-resolver")
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     Set<DrawerUser> getRecipients(RecipientsQuery resolversQuery);

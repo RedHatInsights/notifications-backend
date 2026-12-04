@@ -15,7 +15,7 @@ public interface DailyDigestService {
      * @param triggerDailyDigestRequest the daily digest's payload with the
      *                                     desired settings.
      */
-    @Path(Constants.API_INTERNAL + "/daily-digest/trigger")
+    @Path(Constants.API_INTERNAL_NOTIFICATIONS_ENGINE_V1 + "/daily-digest/trigger")
     @POST
     @Retry(maxRetries = 3)
     void triggerDailyDigest(TriggerDailyDigestRequest triggerDailyDigestRequest);

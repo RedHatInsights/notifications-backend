@@ -16,7 +16,7 @@ public interface EndpointTestService {
      * event.
      * @param internalEndpointTestRequest the payload of the request.
      */
-    @Path(Constants.API_INTERNAL + "/endpoints/test")
+    @Path(Constants.API_INTERNAL_NOTIFICATIONS_ENGINE_V1 + "/endpoints/test")
     @POST
     @Retry(maxRetries = 3)
     void testEndpoint(InternalEndpointTestRequest internalEndpointTestRequest);

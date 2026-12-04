@@ -98,7 +98,7 @@ class EmailConnectorIntegrationTest extends BaseConnectorIntegrationTest {
             }
 
             MockServerLifecycleManager.getClient().stubFor(
-                put(urlEqualTo("/internal/recipients-resolver"))
+                put(urlEqualTo("/internal/notifications/v1/recipients-resolver"))
                     .willReturn(responseBuilder)
             );
         }
@@ -436,7 +436,7 @@ class EmailConnectorIntegrationTest extends BaseConnectorIntegrationTest {
 
         MockServerLifecycleManager.getClient().resetAll();
         MockServerLifecycleManager.getClient().stubFor(
-            put(urlEqualTo("/internal/recipients-resolver"))
+            put(urlEqualTo("/internal/notifications/v1/recipients-resolver"))
                 .willReturn(aResponse()
                     .withStatus(200)
                     .withHeader("Content-Type", "application/json")

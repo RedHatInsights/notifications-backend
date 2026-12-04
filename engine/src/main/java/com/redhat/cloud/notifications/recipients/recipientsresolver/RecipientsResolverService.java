@@ -11,11 +11,13 @@ import jakarta.ws.rs.core.MediaType;
 import org.eclipse.microprofile.rest.client.inject.RegisterRestClient;
 import java.util.Set;
 
+import static com.redhat.cloud.notifications.Constants.API_INTERNAL_NOTIFICATIONS_RECIPIENTS_RESOLVER_V1;
+
 @RegisterRestClient(configKey = "recipients-resolver")
 public interface RecipientsResolverService {
 
     @PUT
-    @Path("/internal/recipients-resolver")
+    @Path(API_INTERNAL_NOTIFICATIONS_RECIPIENTS_RESOLVER_V1)
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.APPLICATION_JSON)
     Set<User> getRecipients(RecipientsQuery resolversQuery);
