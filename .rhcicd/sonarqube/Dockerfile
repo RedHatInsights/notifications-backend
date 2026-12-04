@@ -1,5 +1,5 @@
 # Image available at https://catalog.redhat.com/software/containers/ubi9/openjdk-25.
-FROM registry.access.redhat.com/ubi9/openjdk-25:latest@sha256:b5480cc1e20a49b9d34b9a65f9c2af408cf880ecf945b0a0f598f9c03b20711a
+FROM registry.access.redhat.com/ubi9/openjdk-25:latest@sha256:c323486a7ff94b506f3eb010a0f87597419718004340e9dfbddfb7d97b2d6157
 
 # Switch to the root user to be able to install the required packages.
 USER root
