@@ -20,4 +20,7 @@ public interface EmailLayoutMessages {
 
     @Message("Manage email preferences")
     String manageEmailPreferences();
+
+    @Message("Instant notification")
+    String instantNotificationTitle();
 }

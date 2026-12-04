@@ -75,6 +75,11 @@ public abstract class EmailTemplatesRendererHelper {
         return generateEmail(templateDefinition, action, null);
     }
 
+    protected String generateEmailSubject(String eventTypeStr, Action action, Locale locale) {
+        TemplateDefinition templateDefinition = new TemplateDefinition(IntegrationType.EMAIL_TITLE, getBundle(), getApp(), eventTypeStr);
+        return generateEmail(templateDefinition, action, null, false, locale);
+    }
+
     protected String generateEmailBody(String eventTypeStr, Action action, boolean useBetaTemplate) {
         return generateEmailBody(eventTypeStr, action, null, false, useBetaTemplate);
     }

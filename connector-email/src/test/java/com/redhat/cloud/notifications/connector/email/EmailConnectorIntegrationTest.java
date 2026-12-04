@@ -339,6 +339,52 @@ class EmailConnectorIntegrationTest extends BaseConnectorIntegrationTest {
     }
 
     @Test
+    void testLocalizedInstantEmailRendersSubjectPerLocale() throws Exception {
+        // Enable the localized-emails toggle for this notification's org.
+        doReturn(true).when(emailConnectorConfig).isLocalizedEmailsEnabled(anyString());
+
+        Set<User> users = new HashSet<>();
+        users.add(TestUtils.createUserWithLocale("fr-user-1", "fr_FR"));
+        users.add(TestUtils.createUserWithLocale("en-user-1", "en_US"));
+        String strUsers = objectMapper.writeValueAsString(users);
+        setupMocks(200, strUsers, 200, null);
+
+        JsonObject payload = buildEmailPayload(buildInstantEmailContext(), false, null);
+        String cloudEventId = sendCloudEventMessage(payload);
+
+        JsonObject data = waitForOutgoingMessage(cloudEventId);
+        assertTrue(data.getBoolean("successful"));
+
+        // One BOP send per locale group (fr_FR and en_US). Capture the recipients together with the subject
+        // rendered for that group so we can assert each group received its localized title.
+        @SuppressWarnings("unchecked")
+        final ArgumentCaptor<List<String>> recipientsCaptor = ArgumentCaptor.forClass((Class) List.class);
+        final ArgumentCaptor<String> subjectCaptor = ArgumentCaptor.forClass(String.class);
+        verify(bopManager, times(2))
+            .sendToBop(recipientsCaptor.capture(), subjectCaptor.capture(), anyString(), anyString());
+
+        String frenchSubject = null;
+        String englishSubject = null;
+        List<List<String>> recipientBatches = recipientsCaptor.getAllValues();
+        List<String> subjects = subjectCaptor.getAllValues();
+        for (int i = 0; i < recipientBatches.size(); i++) {
+            if (recipientBatches.get(i).contains("fr-user-1-email")) {
+                frenchSubject = subjects.get(i);
+            } else if (recipientBatches.get(i).contains("en-user-1-email")) {
+                englishSubject = subjects.get(i);
+            }
+        }
+
+        // The instant email title falls back to the shared Common/insightsEmailTitle.txt template, whose
+        // "Instant notification" prefix is localized via the layout message bundle. The severity prefix and
+        // the display names are data, so they stay identical across locales.
+        assertEquals("[MODERATE] Notification instantanée - New Advisory - Patch - Red Hat Enterprise Linux", frenchSubject,
+            "French recipients must receive a French-localized subject");
+        assertEquals("[MODERATE] Instant notification - New Advisory - Patch - Red Hat Enterprise Linux", englishSubject,
+            "English recipients must receive an English subject");
+    }
+
+    @Test
     void testFailureFetchingRecipientsInternalError() {
         setupMocks(500, "", null, null);
 
