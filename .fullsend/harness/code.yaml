@@ -4,7 +4,7 @@
 # without this override every repo polling the same Jira project would
 # dispatch on the same issue. Signed commits are enabled via the harness:
 # block of the code entry in repos.yaml.
-base: https://raw.githubusercontent.com/fullsend-ai/agents/ea29de9bb8b1729b04c0597b48a5c7aae62deb71/harness/code.yaml#sha256=cfa49d4677cc4d6544fcf878e05b0f95620bbb62907289dbc5a22681a7679976
+base: https://raw.githubusercontent.com/fullsend-ai/agents/8f5ebd4ad8021d6d593e1f692e81bb22ce2549da/harness/code.yaml#sha256=1f5654a5d2f5f2b189126b7341e51496b82dc77749ec7a4d90221e32bb3809f0
 trigger: >
     has(event.source) && event.source.system == "jira"
     && event.entity.kind == "work_item"
