@@ -7,6 +7,7 @@ import com.redhat.cloud.notifications.TestLifecycleManager;
 import com.redhat.cloud.notifications.auth.kessel.KesselTestHelper;
 import com.redhat.cloud.notifications.db.DbIsolatedTest;
 import com.redhat.cloud.notifications.db.repositories.EndpointRepository;
+import com.redhat.cloud.notifications.db.repositories.WorkspaceRepository;
 import com.redhat.cloud.notifications.models.Endpoint;
 import com.redhat.cloud.notifications.models.EndpointType;
 import com.redhat.cloud.notifications.models.SystemSubscriptionProperties;
@@ -39,14 +40,12 @@ import static io.restassured.RestAssured.given;
 import static io.restassured.http.ContentType.JSON;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * RHCLOUD-53876: integration tests covering the automatic workspace
  * assignment on integration creation. Endpoints created for an organization
- * must be assigned to the org's default workspace, while system endpoints
- * (no org ID) must keep a null workspace until the bootstrap process assigns
- * them the system workspace.
+ * must be assigned to the org's default workspace, and system endpoints
+ * (no org ID) must be assigned the system workspace.
  *
  * The RBAC workspace lookup is disabled in the test profile, so the expected
  * workspace IDs are the deterministic UUIDs derived from the org IDs.
@@ -60,6 +59,9 @@ public class EndpointWorkspacePopulationTest extends DbIsolatedTest {
 
     @Inject
     EndpointRepository endpointRepository;
+
+    @Inject
+    WorkspaceRepository workspaceRepository;
 
     @Inject
     EndpointMapper endpointMapper;
@@ -118,23 +120,22 @@ public class EndpointWorkspacePopulationTest extends DbIsolatedTest {
     }
 
     /**
-     * System endpoints (no org ID) are the only ones that must keep a null
-     * workspace on creation. They get the system workspace later, when the
-     * bootstrap process runs.
+     * System endpoints (no org ID) must be assigned the system workspace
+     * (created by migration V1.143.0) on creation, so that they do not depend
+     * on the bootstrap process to get a workspace.
      */
     @Test
-    void testSystemEndpointCreationKeepsWorkspaceNull() {
+    void testSystemEndpointCreationAssignsSystemWorkspace() {
         SystemSubscriptionProperties properties = new SystemSubscriptionProperties();
         properties.setOnlyAdmins(true);
 
         Endpoint endpoint = endpointRepository.createSystemSubscriptionEndpoint(
-            null, null, properties, EndpointType.EMAIL_SUBSCRIPTION, "system-endpoint-no-workspace"
+            null, null, properties, EndpointType.EMAIL_SUBSCRIPTION, "system-endpoint-system-workspace"
         );
 
-        assertNull(
-            getEndpointWorkspaceId(endpoint.getId()),
-            "A system endpoint must not have a workspace assigned on creation"
-        );
+        UUID expectedWorkspaceId = workspaceRepository.getSystemWorkspace().getId();
+        assertEquals(expectedWorkspaceId, getEndpointWorkspaceId(endpoint.getId()),
+            "A system endpoint must be assigned the system workspace on creation");
     }
 
     /**

@@ -45,14 +45,13 @@ public class WorkspaceRepository {
      * there is no fallback on purpose.
      *
      * @param orgId the org the workspace belongs to. When null (system
-     *              integrations), no workspace is assigned and null is
-     *              returned; the bootstrap process assigns the system
-     *              workspace to those later.
+     *              integrations), the system workspace is returned so that
+     *              system endpoints are assigned to it on creation.
      */
     @Transactional
-    public Workspace getOrCreateDefaultWorkspace(String orgId) {
+    public Workspace createOrGetDefaultWorkspace(String orgId) {
         if (orgId == null) {
-            return null;
+            return getSystemWorkspace();
         }
 
         UUID workspaceId = workspaceUtils.getDefaultWorkspaceId(orgId);

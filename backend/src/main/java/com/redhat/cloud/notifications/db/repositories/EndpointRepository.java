@@ -238,10 +238,9 @@ public class EndpointRepository {
         endpoint.setProperties(properties);
         endpoint.setAccountId(accountId);
         endpoint.setOrgId(orgId);
-        // RHCLOUD-53876: org-scoped endpoints get their org's default workspace.
-        // System endpoints (orgId == null) keep a null workspace until the
-        // bootstrap process assigns them the system workspace.
-        endpoint.setWorkspace(workspaceRepository.getOrCreateDefaultWorkspace(orgId));
+        // RHCLOUD-53876: org-scoped endpoints get their org's default workspace,
+        // and system endpoints (orgId == null) get the system workspace.
+        endpoint.setWorkspace(workspaceRepository.createOrGetDefaultWorkspace(orgId));
         endpoint.setEnabled(true);
         endpoint.setDescription(String.format("System %s endpoint", label.toLowerCase()));
         endpoint.setName(name);
