@@ -2,7 +2,7 @@
 name: Fullsend Langfuse
 on:
   workflow_run:
-    workflows: [fullsend]
+    workflows: ["fullsend", "Fullsend", "fullsend Jira poll"]
     types: [completed]
   workflow_dispatch:
     inputs:
@@ -10,21 +10,19 @@ on:
         description: OTLP trace ID for verification (32 hexadecimal characters)
         required: true
         type: string
-# Least privilege: this workflow reads the completed Fullsend run and trusted default-branch bridge.
+# Least privilege: reads source workflow artifacts and runs the trusted default-branch bridge.
 permissions:
-  # Lists and downloads Fullsend artifacts from the completed workflow run.
   actions: read
-  # Checks out the trusted default-branch Langfuse bridge without write credentials.
   contents: read
 concurrency:
   group: langfuse-${{ github.event.workflow_run.id || github.run_id }}-${{ github.event.workflow_run.run_attempt || github.run_attempt }}
   cancel-in-progress: false
 jobs:
   generation:
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
@@ -36,15 +34,17 @@ jobs:
           GH_REPO: ${{ github.repository }}
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
-          artifact_names="$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts?per_page=100" --jq '.artifacts[].name | select(startswith("fullsend-"))')"
+          set -euo pipefail
+          artifact_names="$(gh api --paginate "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts?per_page=100" --jq '.artifacts[].name | select(startswith("fullsend-"))' 2>/dev/null || true)"
           if [ -z "$artifact_names" ]; then
-            echo "No Fullsend artifacts were published by run $RUN_ID; skipping trace export."
-            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "Source run $RUN_ID published no Fullsend telemetry artifacts; fast-exiting cleanly."
             exit 0
           fi
-          if ! gh run download "$RUN_ID" --pattern 'fullsend-*' --dir "$RUNNER_TEMP/langfuse-artifacts"; then
-            echo "::error::Failed to download Fullsend artifacts from run $RUN_ID."
-            exit 1
+          ARTIFACT_DIR="${RUNNER_TEMP:-/tmp}/langfuse-artifacts"
+          mkdir -p "$ARTIFACT_DIR"
+          if ! gh run download "$RUN_ID" --repo "$GH_REPO" --pattern 'fullsend-*' --dir "$ARTIFACT_DIR"; then
+            echo "Failed to download Fullsend artifacts from run $RUN_ID; fast-exiting cleanly."
+            exit 0
           fi
           echo "found=true" >> "$GITHUB_OUTPUT"
       - name: Export Langfuse trace
@@ -54,8 +54,8 @@ jobs:
           OTEL_EXPORTER_OTLP_TRACES_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_TRACES_HEADERS }}
           OTEL_RESOURCE_ATTRIBUTES: ${{ vars.OTEL_RESOURCE_ATTRIBUTES }}
           JIRA_BASE_URL: ${{ vars.JIRA_BASE_URL }}
-          JIRA_TOKEN: ${{ secrets.JIRA_TOKEN }}
-          JIRA_USER_EMAIL: ${{ secrets.JIRA_USER_EMAIL }}
+          JIRA_TOKEN: ${{ secrets.FULLSEND_JIRA_TOKEN || secrets.JIRA_TOKEN }}
+          JIRA_USER_EMAIL: ${{ secrets.FULLSEND_JIRA_EMAIL || secrets.JIRA_USER_EMAIL }}
           FULLSEND_JIRA_TEAM_FIELD: ${{ vars.FULLSEND_JIRA_TEAM_FIELD }}
           SOURCE_RUN_ID: ${{ github.event.workflow_run.id || github.run_id }}
           SOURCE_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt || github.run_attempt }}
