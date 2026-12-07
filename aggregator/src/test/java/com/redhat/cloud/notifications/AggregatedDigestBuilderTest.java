@@ -174,28 +174,6 @@ class AggregatedDigestBuilderTest {
     }
 
     @Test
-    void blacklistedEndpointIsDropped() {
-        Endpoint endpoint = helpers.createReadyEmailEndpoint(ORG_ID, advisorEventType, false);
-        when(aggregatorConfig.isBlacklistedEndpoint(endpoint.getId())).thenReturn(true);
-
-        assertTrue(aggregatedDigestBuilder.build(List.of(command(advisor, DAILY))).notifications().isEmpty());
-        verifyNoInteractions(emailAggregator);
-    }
-
-    /*
-     * A system endpoint has no org in the database: the repository rewrites its orgId to the org being processed BEFORE
-     * the blacklist check, so, unlike what the engine's comment says, system endpoints are checked too.
-     */
-    @Test
-    void blacklistedSystemEndpointIsDroppedToo() {
-        Endpoint systemEndpoint = helpers.createReadyEmailEndpoint(null, advisorEventType, false);
-        when(aggregatorConfig.isBlacklistedEndpoint(systemEndpoint.getId())).thenReturn(true);
-
-        assertTrue(aggregatedDigestBuilder.build(List.of(command(advisor, DAILY))).notifications().isEmpty());
-        verifyNoInteractions(emailAggregator);
-    }
-
-    @Test
     void systemEndpointIsUsedWithTheOrgOfTheCommands() {
         Endpoint systemEndpoint = helpers.createReadyEmailEndpoint(null, advisorEventType, false);
         when(emailAggregator.getAggregated(any(), any(), any(), any(), any())).thenReturn(Map.of(user("alice"), Map.of("advisor", Map.of())));

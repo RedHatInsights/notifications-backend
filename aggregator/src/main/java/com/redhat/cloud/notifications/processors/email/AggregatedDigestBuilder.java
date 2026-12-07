@@ -118,23 +118,14 @@ public class AggregatedDigestBuilder {
     }
 
     /*
-     * Same lookup and filtering as the engine: the email endpoints linked to the aggregated applications, minus the
-     * blacklisted ones. System endpoints have their orgId rewritten by the repository first, so they ARE checked.
+     * Same lookup as the engine: the email endpoints linked to the aggregated applications. The engine's endpoint
+     * blacklist does not apply here: it protects connectors from slow customer integrations, not internal endpoints.
      */
     private List<Endpoint> findEndpoints(String orgId, List<AggregationCommand> aggregationCommands) {
         Set<UUID> applicationIds = aggregationCommands.stream()
             .map(command -> command.getAggregationKey().getApplicationId())
             .collect(Collectors.toSet());
-        List<Endpoint> endpoints = new ArrayList<>(endpointRepository.getTargetEmailEndpointsForAggregation(orgId, applicationIds));
-        endpoints.removeIf(endpoint -> {
-            // System endpoints had their orgId rewritten by the repository, so they are blacklist-checked too
-            if (null != endpoint.getOrgId() && aggregatorConfig.isBlacklistedEndpoint(endpoint.getId())) {
-                Log.infof("Org: %s, skipping endpoint: %s because it was blacklisted", endpoint.getOrgId(), endpoint.getId());
-                return true;
-            }
-            return false;
-        });
-        return endpoints;
+        return new ArrayList<>(endpointRepository.getTargetEmailEndpointsForAggregation(orgId, applicationIds));
     }
 
     /*

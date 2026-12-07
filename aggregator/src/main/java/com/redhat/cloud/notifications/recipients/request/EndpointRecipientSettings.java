@@ -23,7 +23,8 @@ public class EndpointRecipientSettings extends RecipientSettings {
 
     @Override
     public boolean isIgnoreUserPreferences() {
-        return endpoint.getProperties(SystemSubscriptionProperties.class).isIgnorePreferences();
+        // Matches the engine: ignorePreferences is deprecated and force-mapped to false (RHCLOUD-51845).
+        return false;
     }
 
     @Override

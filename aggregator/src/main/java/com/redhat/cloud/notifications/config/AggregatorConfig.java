@@ -49,7 +49,6 @@ public class AggregatorConfig {
      */
     // The severity filter toggle belongs to the engine: its name carries the engine's application name
     // (ToggleRegistry), so the aggregator has to use the literal name instead of registering its own.
-    private static final String ENGINE_BLACKLISTED_ENDPOINTS_TOGGLE = "notifications-engine.blacklisted-endpoints.enabled";
     private static final String ENGINE_INCLUDE_SEVERITY_TO_FILTER_RECIPIENTS_TOGGLE = "notifications-engine.include-severity-to-filter-recipients.enabled";
     private String activeClusterToggle;
     private String suspendWeeklyAggregation;
@@ -212,20 +211,6 @@ public class AggregatorConfig {
 
     public String getRhHccSender() {
         return rhHccSender;
-    }
-
-    /**
-     * Same evaluation as the engine's {@code EngineConfig.isBlacklistedEndpoint}, on the engine's own toggle.
-     */
-    public boolean isBlacklistedEndpoint(final UUID endpointId) {
-        if (null != endpointId) {
-            UnleashContext unleashContext = UnleashContext.builder()
-                .addProperty("endpointId", endpointId.toString())
-                .build();
-            return unleash.isEnabled(ENGINE_BLACKLISTED_ENDPOINTS_TOGGLE, unleashContext, false);
-        } else {
-            return false;
-        }
     }
 
     /**
