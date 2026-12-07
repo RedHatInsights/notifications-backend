@@ -43,6 +43,7 @@ import static java.util.stream.Collectors.toSet;
 @ApplicationScoped
 public class EmailMessageHandler extends MessageHandler {
 
+    static final String REDHAT_EMAIL_DOMAIN = "@redhat.com";
     static final String BOP_RESPONSE_TIME_METRIC = "email.bop.response.time";
     static final String RECIPIENTS_RESOLVER_RESPONSE_TIME_METRIC = "email.recipients_resolver.response.time";
     static final String SUBSCRIPTION_TYPE_DAILY = "DAILY";
@@ -100,6 +101,12 @@ public class EmailMessageHandler extends MessageHandler {
 
         // Direct emails provided in the recipient settings (no associated user, hence no locale).
         final Set<String> directEmails = filterInternalOnlyEmails(extractDirectEmails(emailNotification), incomingCloudEvent.getId());
+        // Internal users' emails (Red Hat employees) are gated by the fetch-internal-users toggle and,
+        // when enabled, are always restricted to @redhat.com regardless of the emails-internal-only
+        // toggle, since that is the defining constraint of internal users.
+        if (emailConnectorConfig.isFetchInternalUsersEnabled(orgId)) {
+            directEmails.addAll(filterRedhatOnlyEmails(extractInternalEmails(emailNotification), incomingCloudEvent.getId()));
+        }
 
         final int totalRecipients;
         if (!emailNotification.isDailyDigest() && emailConnectorConfig.isLocalizedEmailsEnabled(orgId)) {
@@ -284,7 +291,16 @@ public class EmailMessageHandler extends MessageHandler {
         return emailNotification.recipientSettings().stream()
             .filter(settings -> settings.getEmails() != null)
             .flatMap(settings -> settings.getEmails().stream())
-            .collect(toSet());
+            .collect(Collectors.toCollection(HashSet::new));
+    }
+
+    private Set<String> extractInternalEmails(EmailNotification emailNotification) {
+        return emailNotification.recipientSettings().stream()
+            .filter(settings -> settings.getInternalEmails() != null)
+            .flatMap(settings -> settings.getInternalEmails().stream())
+            .filter(email -> email != null && !email.isBlank())
+            .map(String::trim)
+            .collect(Collectors.toCollection(HashSet::new));
     }
 
     private Set<User> resolveRecipientUsers(String orgId, EmailNotification emailNotification) {
@@ -302,14 +318,24 @@ public class EmailMessageHandler extends MessageHandler {
 
     private Set<String> filterInternalOnlyEmails(Set<String> emails, String historyId) {
         if (emailConnectorConfig.isEmailsInternalOnlyEnabled()) {
-            Set<String> forbiddenEmail = emails.stream()
-                .filter(email -> !email.trim().toLowerCase().endsWith("@redhat.com"))
-                .collect(Collectors.toSet());
-            if (!forbiddenEmail.isEmpty()) {
-                Log.warnf(" %s emails are forbidden for message historyId: %s ", forbiddenEmail, historyId);
-            }
-            emails.removeAll(forbiddenEmail);
+            return filterRedhatOnlyEmails(emails, historyId);
         }
+        return emails;
+    }
+
+    /**
+     * Removes any email address that is not under the {@value #REDHAT_EMAIL_DOMAIN} domain. Unlike
+     * {@link #filterInternalOnlyEmails}, this always filters, regardless of the emails-internal-only
+     * toggle, and is used for internal users' emails whose @redhat.com restriction is intrinsic.
+     */
+    private Set<String> filterRedhatOnlyEmails(Set<String> emails, String historyId) {
+        Set<String> forbiddenEmail = emails.stream()
+            .filter(email -> email == null || !email.trim().toLowerCase().endsWith(REDHAT_EMAIL_DOMAIN))
+            .collect(Collectors.toSet());
+        if (!forbiddenEmail.isEmpty()) {
+            Log.warnf(" %s emails are forbidden for message historyId: %s ", forbiddenEmail, historyId);
+        }
+        emails.removeAll(forbiddenEmail);
         return emails;
     }
 

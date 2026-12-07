@@ -52,6 +52,7 @@ public class RecipientsResolverConfig {
     private String fetchUsersWithRbacToggle;
     private String useKesselToggle;
     private String rbacOidcAuthToggle;
+    private String fetchInternalUsersToggle;
 
     @ConfigProperty(name = MAX_RESULTS_PER_PAGE, defaultValue = "1000")
     int maxResultsPerPage;
@@ -159,6 +160,7 @@ public class RecipientsResolverConfig {
         fetchUsersWithRbacToggle = toggleRegistry.register("fetch-users-with-rbac", true);
         useKesselToggle = toggleRegistry.register("use-kessel", true);
         rbacOidcAuthToggle = toggleRegistry.register("rbac-oidc-auth", true);
+        fetchInternalUsersToggle = toggleRegistry.register("fetch-internal-users", true);
     }
 
     void logConfigAtStartup(@Observes Startup event) {
@@ -174,6 +176,7 @@ public class RecipientsResolverConfig {
         config.put(WARN_IF_DURATION_EXCEEDS, getLogTooLongRequestLimit());
         config.put(useKesselToggle, isUseKesselEnabled(null));
         config.put(rbacOidcAuthToggle, isRbacOidcAuthEnabled(null));
+        config.put(fetchInternalUsersToggle, isFetchInternalUsersEnabled(null));
         config.put(KESSEL_URL, getKesselUrl());
         config.put(KESSEL_TIMEOUT_MS, getKesselTimeoutMs());
         config.put(CLOWDER_KESSEL_AUTHENTICATED, clowderKesselAuthenticated.map(String::valueOf).orElse("<not set>"));
@@ -204,6 +207,10 @@ public class RecipientsResolverConfig {
 
     public boolean isRbacOidcAuthEnabled(String orgId) {
         return unleash.isEnabled(rbacOidcAuthToggle, UnleashContextBuilder.buildUnleashContextWithOrgId(orgId), false);
+    }
+
+    public boolean isFetchInternalUsersEnabled(String orgId) {
+        return unleash.isEnabled(fetchInternalUsersToggle, UnleashContextBuilder.buildUnleashContextWithOrgId(orgId), false);
     }
 
     public int getMaxResultsPerPage() {

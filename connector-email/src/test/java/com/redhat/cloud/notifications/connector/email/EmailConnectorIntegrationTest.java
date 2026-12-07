@@ -242,6 +242,91 @@ class EmailConnectorIntegrationTest extends BaseConnectorIntegrationTest {
     }
 
     @Test
+    void testInternalEmailsAreAlwaysRestrictedToRedhatEvenWhenInternalOnlyToggleOff() throws Exception {
+        // The emails-internal-only toggle is OFF: a regular direct email keeps whatever domain it has,
+        // but internal users' emails are still restricted to @redhat.com (intrinsic to the feature).
+        emailConnectorConfig.setEmailsInternalOnlyEnabled(false);
+        // The internal-users feature is enabled for this org.
+        doReturn(true).when(emailConnectorConfig).isFetchInternalUsersEnabled(anyString());
+        // Resolver returns no org users; only the direct / internal emails should be delivered.
+        setupMocks(200, "[]", 200, 0);
+
+        RecipientSettings recipientSettings = new RecipientSettings(false, false, null, null,
+            Set.of("regular-external@partner.com"),
+            Set.of("rhuser1"), Set.of("internal@redhat.com", "external-internal@notredhat.com"));
+        EmailNotification emailNotification = new EmailNotification(
+            "Not used",
+            "123456",
+            List.of(recipientSettings),
+            new ArrayList<>(),
+            new ArrayList<>(),
+            false,
+            null,
+            buildInstantEmailContext(),
+            false,
+            "INSTANT"
+        );
+        JsonObject payload = JsonObject.mapFrom(emailNotification);
+
+        String cloudEventId = sendCloudEventMessage(payload);
+        JsonObject data = waitForOutgoingMessage(cloudEventId);
+        assertTrue(data.getBoolean("successful"));
+
+        @SuppressWarnings("unchecked")
+        final ArgumentCaptor<List<String>> listCaptor = ArgumentCaptor.forClass((Class) List.class);
+        verify(bopManager, times(1))
+            .sendToBop(listCaptor.capture(), anyString(), anyString(), anyString());
+
+        Set<String> receivedEmails = new HashSet<>();
+        listCaptor.getAllValues().forEach(receivedEmails::addAll);
+        // Regular direct email is kept (toggle off); the internal @redhat.com email is kept; the
+        // non-@redhat.com internal email is filtered out unconditionally.
+        assertEquals(Set.of("regular-external@partner.com", "internal@redhat.com"), receivedEmails);
+        assertEquals(2, data.getJsonObject("details").getInteger(TOTAL_RECIPIENTS_KEY));
+    }
+
+    @Test
+    void testInternalEmailsAreNotDeliveredWhenFeatureDisabled() throws Exception {
+        // fetch-internal-users is OFF (default): internal emails must not be delivered, but a regular
+        // direct email is unaffected.
+        doReturn(false).when(emailConnectorConfig).isFetchInternalUsersEnabled(anyString());
+        emailConnectorConfig.setEmailsInternalOnlyEnabled(false);
+        setupMocks(200, "[]", 200, 0);
+
+        RecipientSettings recipientSettings = new RecipientSettings(false, false, null, null,
+            Set.of("regular-external@partner.com"),
+            Set.of("rhuser1"), Set.of("internal@redhat.com"));
+        EmailNotification emailNotification = new EmailNotification(
+            "Not used",
+            "123456",
+            List.of(recipientSettings),
+            new ArrayList<>(),
+            new ArrayList<>(),
+            false,
+            null,
+            buildInstantEmailContext(),
+            false,
+            "INSTANT"
+        );
+        JsonObject payload = JsonObject.mapFrom(emailNotification);
+
+        String cloudEventId = sendCloudEventMessage(payload);
+        JsonObject data = waitForOutgoingMessage(cloudEventId);
+        assertTrue(data.getBoolean("successful"));
+
+        @SuppressWarnings("unchecked")
+        final ArgumentCaptor<List<String>> listCaptor = ArgumentCaptor.forClass((Class) List.class);
+        verify(bopManager, times(1))
+            .sendToBop(listCaptor.capture(), anyString(), anyString(), anyString());
+
+        Set<String> receivedEmails = new HashSet<>();
+        listCaptor.getAllValues().forEach(receivedEmails::addAll);
+        // The internal email is dropped because the feature is off; the regular direct email remains.
+        assertEquals(Set.of("regular-external@partner.com"), receivedEmails);
+        assertEquals(1, data.getJsonObject("details").getInteger(TOTAL_RECIPIENTS_KEY));
+    }
+
+    @Test
     void testLocalizedInstantEmailGroupsRecipientsByLocale() throws Exception {
         // Enable the localized-emails toggle for this notification's org.
         doReturn(true).when(emailConnectorConfig).isLocalizedEmailsEnabled(anyString());

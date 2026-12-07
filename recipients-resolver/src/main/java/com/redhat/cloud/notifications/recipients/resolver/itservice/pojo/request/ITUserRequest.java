@@ -2,6 +2,7 @@ package com.redhat.cloud.notifications.recipients.resolver.itservice.pojo.reques
 
 import com.redhat.cloud.notifications.recipients.resolver.FetchUsersFromExternalServices;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 public class ITUserRequest {
@@ -24,13 +25,43 @@ public class ITUserRequest {
         by.allOf = allOf;
 
         this.by = by;
-        this.by.withPaging = new WithPaging();
-        this.by.withPaging.firstResultIndex = firstResult;
-        this.by.withPaging.maxResults = maxResults;
+        this.by.withPaging = buildPaging(firstResult, maxResults);
 
+        this.include = buildInclude();
+    }
+
+    private ITUserRequest(ITUserRequestBy by, Include include) {
+        this.by = by;
+        this.include = include;
+    }
+
+    /**
+     * Builds a request that looks users up by their internal username (userPrincipals), with
+     * no org_id. Used to resolve internal users (Red Hat employees) that are not members of the
+     * target organization.
+     */
+    public static ITUserRequest forUserPrincipals(Collection<String> userPrincipals, int firstResult, int maxResults) {
+        final ITUserRequestBy by = new ITUserRequestBy();
+        by.userPrincipals = new ArrayList<>(userPrincipals);
+        // Restrict to enabled accounts so disabled/former Red Hat employees are excluded server-side.
+        AllOf allOf = new AllOf();
+        allOf.status = "enabled";
+        by.allOf = allOf;
+        by.withPaging = buildPaging(firstResult, maxResults);
+        return new ITUserRequest(by, buildInclude());
+    }
+
+    private static WithPaging buildPaging(int firstResult, int maxResults) {
+        WithPaging withPaging = new WithPaging();
+        withPaging.firstResultIndex = firstResult;
+        withPaging.maxResults = maxResults;
+        return withPaging;
+    }
+
+    private static Include buildInclude() {
         Include include = new Include();
-
         include.allOf = List.of("authentications", "personal_information");
+
         List<AccountRelationship> accountRelationships = new ArrayList<>();
         AccountRelationship accountRelationship1 = new AccountRelationship();
         accountRelationship1.allOf = List.of("primary_email");
@@ -41,6 +72,6 @@ public class ITUserRequest {
         accountRelationships.add(accountRelationship1);
         include.accountRelationships = accountRelationships;
 
-        this.include = include;
+        return include;
     }
 }

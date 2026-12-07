@@ -26,8 +26,10 @@ import static java.util.Collections.emptySet;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -618,6 +620,114 @@ public class RecipientsResolverTest {
         assertTrue(recipients.isEmpty());
         verify(fetchUsersFromExternalServices, times(2)).getUsers(eq(ORG_ID), eq(false));
         verifyNoMoreInteractions(fetchUsersFromExternalServices);
+    }
+
+    @Test
+    void testInternalUsersAreAddedBypassingSubscriptionFiltering() {
+        when(recipientsResolverConfig.isFetchInternalUsersEnabled(anyString())).thenReturn(true);
+        User internalUser = createUser("rhId1", "rhuser1", false);
+        when(fetchUsersFromExternalServices.getUsersByUserPrincipals(Set.of("rhuser1"))).thenReturn(List.of(internalUser));
+
+        // subscribedByDefault=false, ignoreUserPreferences=false and no subscribers => the org users
+        // short-circuit to an empty set. Internal users must still be returned, proving they bypass
+        // subscription filtering.
+        Set<User> recipients = recipientsResolver.findRecipients(
+                ORG_ID,
+                Set.of(new RecipientSettings(false, false, null, emptySet(), Set.of("rhuser1"))),
+                emptySet(),
+                emptySet(),
+                false
+        );
+
+        assertEquals(Set.of(internalUser), recipients);
+        verify(fetchUsersFromExternalServices, times(1)).getUsersByUserPrincipals(Set.of("rhuser1"));
+    }
+
+    @Test
+    void testInternalOnlyRecipientSuppressesWholeOrgFallback() {
+        when(recipientsResolverConfig.isFetchInternalUsersEnabled(anyString())).thenReturn(true);
+        User internalUser = createUser("rhId1", "rhuser1", false);
+        when(fetchUsersFromExternalServices.getUsersByUserPrincipals(Set.of("rhuser1"))).thenReturn(List.of(internalUser));
+
+        // ignoreUserPreferences=true with empty users would normally resolve the whole org. Because this
+        // block only targets internal users, the org fallback must be suppressed: only rhuser1 is returned.
+        Set<User> recipients = recipientsResolver.findRecipients(
+                ORG_ID,
+                Set.of(new RecipientSettings(false, true, null, emptySet(), Set.of("rhuser1"))),
+                emptySet(),
+                emptySet(),
+                false
+        );
+
+        assertEquals(Set.of(internalUser), recipients);
+        verify(fetchUsersFromExternalServices, never()).getUsers(eq(ORG_ID), anyBoolean());
+        verify(fetchUsersFromExternalServices, times(1)).getUsersByUserPrincipals(Set.of("rhuser1"));
+    }
+
+    @Test
+    void testBlockWithRegularAndInternalUsersResolvesBoth() {
+        when(recipientsResolverConfig.isFetchInternalUsersEnabled(anyString())).thenReturn(true);
+        User internalUser = createUser("rhId1", "rhuser1", false);
+        when(fetchUsersFromExternalServices.getUsersByUserPrincipals(Set.of("rhuser1"))).thenReturn(List.of(internalUser));
+
+        // The block also targets the regular user "user1", so it is not internal-only: org resolution
+        // runs (filtered to user1) and the internal user is added on top.
+        Set<User> recipients = recipientsResolver.findRecipients(
+                ORG_ID,
+                Set.of(new RecipientSettings(false, true, null, Set.of(user1.getUsername()), Set.of("rhuser1"))),
+                emptySet(),
+                emptySet(),
+                false
+        );
+
+        assertEquals(Set.of(user1, internalUser), recipients);
+        verify(fetchUsersFromExternalServices, times(1)).getUsers(eq(ORG_ID), eq(false));
+        verify(fetchUsersFromExternalServices, times(1)).getUsersByUserPrincipals(Set.of("rhuser1"));
+    }
+
+    @Test
+    void testInternalUserDedupedByEmailAgainstOrgUser() {
+        when(recipientsResolverConfig.isFetchInternalUsersEnabled(anyString())).thenReturn(true);
+
+        // Org member who is a Red Hat employee (resolved via the regular org path).
+        User orgEmployee = createUser("orgId9", "org-emp", false);
+        orgEmployee.setEmail("dup@redhat.com");
+        when(fetchUsersFromExternalServices.getUsers(eq(ORG_ID), eq(false))).thenReturn(List.of(orgEmployee));
+
+        // The same person resolved via the internal lookup: different (IT principal) username, same email.
+        User internalDup = createUser("itId9", "it-principal", false);
+        internalDup.setEmail("dup@redhat.com");
+        when(fetchUsersFromExternalServices.getUsersByUserPrincipals(Set.of("it-principal"))).thenReturn(List.of(internalDup));
+
+        Set<User> recipients = recipientsResolver.findRecipients(
+                ORG_ID,
+                Set.of(new RecipientSettings(false, true, null, Set.of("org-emp"), Set.of("it-principal"))),
+                emptySet(),
+                emptySet(),
+                false
+        );
+
+        // The internal duplicate is dropped (same email as the resolved org member).
+        assertEquals(Set.of(orgEmployee), recipients);
+    }
+
+    @Test
+    void testInternalOnlyRecipientResolvesToNobodyWhenFlagDisabled() {
+        when(recipientsResolverConfig.isFetchInternalUsersEnabled(anyString())).thenReturn(false);
+
+        // Flag off: internal users are not resolved, and the org fallback stays suppressed for an
+        // internal-only block, so nobody is notified (the whole org is never blasted).
+        Set<User> recipients = recipientsResolver.findRecipients(
+                ORG_ID,
+                Set.of(new RecipientSettings(false, true, null, emptySet(), Set.of("rhuser1"))),
+                emptySet(),
+                emptySet(),
+                false
+        );
+
+        assertTrue(recipients.isEmpty());
+        verify(fetchUsersFromExternalServices, never()).getUsers(eq(ORG_ID), anyBoolean());
+        verify(fetchUsersFromExternalServices, never()).getUsersByUserPrincipals(any());
     }
 
     public User createUser(String userId, String username, boolean isAdmin) {

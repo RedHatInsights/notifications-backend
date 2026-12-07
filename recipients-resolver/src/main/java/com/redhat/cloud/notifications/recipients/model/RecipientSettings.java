@@ -15,6 +15,7 @@ public class RecipientSettings {
     private boolean ignoreUserPreferences;
     private UUID groupUUID;
     private Set<String> users;
+    private Set<String> internalUsernames;
 
     /**
      * Default constructor for the automatic deserialization of objects.
@@ -29,10 +30,23 @@ public class RecipientSettings {
      * @param usernames the set of usernames we need to notify.
      */
     public RecipientSettings(final boolean adminsOnly, final boolean ignoreUserPreferences, final UUID groupUUID, final Set<String> usernames) {
+        this(adminsOnly, ignoreUserPreferences, groupUUID, usernames, null);
+    }
+
+    /**
+     * Constructor used in the tests, mainly.
+     * @param adminsOnly is the email just for administrators?
+     * @param ignoreUserPreferences should we ignore user preferences?
+     * @param groupUUID should we notify the entire group?
+     * @param usernames the set of usernames we need to notify.
+     * @param internalUsernames the set of internal (Red Hat employee) usernames to notify.
+     */
+    public RecipientSettings(final boolean adminsOnly, final boolean ignoreUserPreferences, final UUID groupUUID, final Set<String> usernames, final Set<String> internalUsernames) {
         this.adminsOnly = adminsOnly;
         this.ignoreUserPreferences = ignoreUserPreferences;
         this.groupUUID = groupUUID;
         this.users = usernames;
+        this.internalUsernames = internalUsernames;
     }
 
     public boolean isAdminsOnly() {
@@ -51,6 +65,10 @@ public class RecipientSettings {
         return this.users;
     }
 
+    public Set<String> getInternalUsernames() {
+        return this.internalUsernames;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) {
@@ -60,11 +78,12 @@ public class RecipientSettings {
             return false;
         }
         RecipientSettings that = (RecipientSettings) o;
-        return adminsOnly == that.adminsOnly && ignoreUserPreferences == that.ignoreUserPreferences && Objects.equals(groupUUID, that.groupUUID) && Objects.equals(users, that.users);
+        return adminsOnly == that.adminsOnly && ignoreUserPreferences == that.ignoreUserPreferences && Objects.equals(groupUUID, that.groupUUID)
+                && Objects.equals(users, that.users) && Objects.equals(internalUsernames, that.internalUsernames);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(adminsOnly, ignoreUserPreferences, groupUUID, users);
+        return Objects.hash(adminsOnly, ignoreUserPreferences, groupUUID, users, internalUsernames);
     }
 }

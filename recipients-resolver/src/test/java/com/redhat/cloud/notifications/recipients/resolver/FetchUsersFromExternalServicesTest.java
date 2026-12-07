@@ -40,6 +40,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static com.redhat.cloud.notifications.recipients.resolver.FetchUsersFromExternalServices.COUNTER_REQUESTS;
@@ -182,6 +183,97 @@ public class FetchUsersFromExternalServicesTest {
         final List<User> users = testee.transformItUserToUser(itUserResponses);
 
         assertNull(users.get(0).getLocaleCode());
+    }
+
+    @Test
+    void getUsersByUserPrincipalsShouldKeepOnlyRedHatEmails() {
+        List<ITUserResponse> responses = List.of(
+            createItUserResponse("rhuser1", "rhuser1@redhat.com"),
+            createItUserResponse("rhuser2", "RHUSER2@Redhat.Com"),
+            createItUserResponse("external", "external@example.com"),
+            createItUserResponse("nomail", null));
+        when(itUserService.getUsers(any())).thenReturn(responses);
+
+        List<User> users = fetchUsersFromExternalServices.getUsersByUserPrincipals(Set.of("rhuser1", "rhuser2", "external", "nomail"));
+
+        assertEquals(2, users.size());
+        assertTrue(users.stream().allMatch(u -> u.getEmail().toLowerCase().endsWith("@redhat.com")));
+        assertTrue(users.stream().anyMatch(u -> "rhuser1".equals(u.getUsername())));
+        assertTrue(users.stream().anyMatch(u -> "rhuser2".equals(u.getUsername())));
+    }
+
+    @Test
+    void getUsersByUserPrincipalsShouldReturnEmptyWithoutCallingItWhenNoPrincipals() {
+        List<User> users = fetchUsersFromExternalServices.getUsersByUserPrincipals(Set.of());
+        assertTrue(users.isEmpty());
+        Mockito.verify(itUserService, Mockito.never()).getUsers(any());
+    }
+
+    @Test
+    void getUsersByUserPrincipalsShouldBatchPrincipalsByPageSize() {
+        // Page size 2 with 3 principals => principals are split into batches no larger than a page, and
+        // the whole principal list is never re-sent in a single request.
+        when(recipientsResolverConfig.getMaxResultsPerPage()).thenReturn(2);
+        when(itUserService.getUsers(any())).thenAnswer(invocation -> {
+            com.redhat.cloud.notifications.recipients.resolver.itservice.pojo.request.ITUserRequest request = invocation.getArgument(0);
+            assertTrue(request.by.userPrincipals.size() <= 2, "a batch must not exceed the page size");
+            // Simulate IT paging: the users are returned on the first page only.
+            if (request.by.withPaging.firstResultIndex > 0) {
+                return List.of();
+            }
+            return request.by.userPrincipals.stream()
+                .map(principal -> createItUserResponse(principal, principal + "@redhat.com"))
+                .toList();
+        });
+
+        List<User> users = fetchUsersFromExternalServices.getUsersByUserPrincipals(Set.of("rh1", "rh2", "rh3"));
+
+        // All principals are resolved across the batches, none dropped.
+        assertEquals(Set.of("rh1", "rh2", "rh3"),
+            users.stream().map(User::getUsername).collect(java.util.stream.Collectors.toSet()));
+    }
+
+    @Test
+    void getUsersByUserPrincipalsShouldSkipMalformedResponsesWithoutFailingBatch() {
+        // One response has no authentications and another no account relationships (possible for a
+        // userPrincipals lookup since there is no org filter). They must be skipped, not crash the batch.
+        com.redhat.cloud.notifications.recipients.resolver.itservice.pojo.response.ITUserResponse noAuth =
+            new com.redhat.cloud.notifications.recipients.resolver.itservice.pojo.response.ITUserResponse();
+        noAuth.id = "no-auth";
+
+        List<ITUserResponse> responses = new ArrayList<>();
+        responses.add(createItUserResponse("rhuser1", "rhuser1@redhat.com"));
+        responses.add(noAuth);
+        when(itUserService.getUsers(any())).thenReturn(responses);
+
+        List<User> users = fetchUsersFromExternalServices.getUsersByUserPrincipals(Set.of("rhuser1", "no-auth"));
+
+        assertEquals(1, users.size());
+        assertEquals("rhuser1", users.get(0).getUsername());
+    }
+
+    private ITUserResponse createItUserResponse(String principal, String email) {
+        ITUserResponse itUserResponse = new ITUserResponse();
+
+        itUserResponse.authentications = new ArrayList<>();
+        final Authentication authentication = new Authentication();
+        authentication.principal = principal;
+        itUserResponse.authentications.add(authentication);
+
+        final AccountRelationship accountRelationship = new AccountRelationship();
+        if (email != null) {
+            accountRelationship.emails = new ArrayList<>();
+            final Email primaryEmail = new Email();
+            primaryEmail.address = email;
+            primaryEmail.isPrimary = true;
+            accountRelationship.emails.add(primaryEmail);
+        }
+        itUserResponse.accountRelationships = new ArrayList<>();
+        itUserResponse.accountRelationships.add(accountRelationship);
+
+        itUserResponse.personalInformation = new PersonalInformation();
+
+        return itUserResponse;
     }
 
     private List<ITUserResponse> createTestResponse(String permissionCode) {
@@ -778,6 +870,7 @@ public class FetchUsersFromExternalServicesTest {
      */
     @CacheInvalidateAll(cacheName = "recipients-users-provider-get-users")
     @CacheInvalidateAll(cacheName = "recipients-users-provider-get-group-users")
+    @CacheInvalidateAll(cacheName = "recipients-users-provider-get-internal-users")
     @BeforeEach
     void clearCached() {
     }

@@ -313,7 +313,9 @@ public class EmailProcessorTest {
                     jsonRs.getBoolean("ignore_user_preferences"),
                     (groupUUID == null) ? null : UUID.fromString(groupUUID),
                     jsonRs.getJsonArray("users").stream().map(String.class::cast).collect(toSet()),
-                    jsonRs.getJsonArray("emails").stream().map(String.class::cast).collect(toSet())
+                    jsonRs.getJsonArray("emails").stream().map(String.class::cast).collect(toSet()),
+                    jsonRs.getJsonArray("internal_usernames").stream().map(String.class::cast).collect(toSet()),
+                    jsonRs.getJsonArray("internal_emails").stream().map(String.class::cast).collect(toSet())
                 );
             }).collect(toSet());
 
