@@ -14,4 +14,10 @@ ALTER TABLE event ADD CONSTRAINT fk_event_workspace_id
     REFERENCES workspace(id)
     ON DELETE SET NULL;
 
-CREATE INDEX IF NOT EXISTS ix_event_workspace_id ON event (workspace_id);
+-- Partial index: existing rows (and churn from the ~15-day retention) have a NULL
+-- workspace_id, so excluding NULLs means there is effectively nothing to index on a
+-- table with millions of rows. The index starts empty and only grows as events get
+-- stamped, keeping index creation (and its lock) near-instant instead of scanning
+-- and indexing every existing row.
+CREATE INDEX IF NOT EXISTS ix_event_workspace_id ON event (workspace_id)
+    WHERE workspace_id IS NOT NULL;
