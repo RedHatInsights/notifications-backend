@@ -106,6 +106,14 @@ public class RecipientsResolver {
      * A request is "internal only" when it targets internal users but carries no regular org-user
      * targeting (no users and no group). Such a request must not resolve to the whole org via the
      * empty-users fallback; only its internal users are notified.
+     *
+     * <p>This guard is intentionally independent of the {@code fetch-internal-users} toggle. When the
+     * toggle is off, an internal-only request resolves to nobody rather than falling through to the
+     * empty-users fallback. That is the deliberate safe choice: falling through would notify the whole
+     * org (an internal-only block typically carries {@code ignoreUserPreferences=true}), turning a
+     * message meant for a couple of Red Hat employees into an org-wide broadcast. Resolving to nobody
+     * while the toggle is still rolling out is preferable to that over-notification, and is covered by
+     * {@code testInternalOnlyRecipientResolvesToNobodyWhenFlagDisabled}.
      */
     private static boolean isInternalOnlyRequest(RecipientSettings request) {
         return request.getInternalUsernames() != null && !request.getInternalUsernames().isEmpty()
@@ -121,6 +129,13 @@ public class RecipientsResolver {
          * Its internal users are resolved separately in resolveInternalUsers(...).
          */
         if (isInternalOnlyRequest(request)) {
+            /*
+             * When the toggle is off, resolveInternalUsers(...) returns nothing, so this block resolves
+             * to nobody. Log it so the silent drop is observable during the feature rollout window.
+             */
+            if (!recipientsResolverConfig.isFetchInternalUsersEnabled(orgId)) {
+                Log.infof("Internal-only recipient block resolved to nobody for org ID %s: the fetch-internal-users toggle is disabled", orgId);
+            }
             return Collections.emptySet();
         }
 
