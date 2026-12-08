@@ -385,7 +385,7 @@ public class FetchUsersFromExternalServices {
 
             if (itUserResponse.accountRelationships == null || itUserResponse.accountRelationships.isEmpty()
                     || itUserResponse.accountRelationships.get(0).emails == null) {
-                Log.infof("Skipping user account id: %s with username: %s because it doesn't have any email addresses", user.getId(), user.getUsername());
+                Log.infof("No email address found for user account id: %s with username: %s; keeping the user without an email", user.getId(), user.getUsername());
             } else {
                 for (Email email : itUserResponse.accountRelationships.get(0).emails) {
                     if (email != null && email.isPrimary != null && email.isPrimary) {

@@ -730,6 +730,54 @@ public class RecipientsResolverTest {
         verify(fetchUsersFromExternalServices, never()).getUsersByUserPrincipals(any());
     }
 
+    @Test
+    void testSeparateInternalOnlyAndRegularBlocksResolveIndependently() {
+        when(recipientsResolverConfig.isFetchInternalUsersEnabled(anyString())).thenReturn(true);
+        User internalUser = createUser("rhId1", "rhuser1", false);
+        when(fetchUsersFromExternalServices.getUsersByUserPrincipals(Set.of("rhuser1"))).thenReturn(List.of(internalUser));
+        when(fetchUsersFromExternalServices.getUsers(eq(ORG_ID), eq(false))).thenReturn(List.of(user1));
+
+        // Two separate blocks in the same call: one internal-only (empty users) and one regular. The
+        // internal-only block must not trigger the whole-org fallback; the regular block resolves org
+        // users normally, and the internal user is aggregated from the internal-only block.
+        RecipientSettings internalOnlyBlock = new RecipientSettings(false, true, null, emptySet(), Set.of("rhuser1"));
+        RecipientSettings regularBlock = new RecipientSettings(false, true, null, Set.of(user1.getUsername()), null);
+
+        Set<User> recipients = recipientsResolver.findRecipients(
+                ORG_ID,
+                Set.of(internalOnlyBlock, regularBlock),
+                emptySet(),
+                emptySet(),
+                false
+        );
+
+        assertEquals(Set.of(user1, internalUser), recipients);
+        verify(fetchUsersFromExternalServices, times(1)).getUsers(eq(ORG_ID), eq(false));
+        verify(fetchUsersFromExternalServices, times(1)).getUsersByUserPrincipals(Set.of("rhuser1"));
+    }
+
+    @Test
+    void testInternalOnlyRecipientWithAdminsOnlySuppressesWholeOrgAdminFallback() {
+        when(recipientsResolverConfig.isFetchInternalUsersEnabled(anyString())).thenReturn(true);
+        User internalUser = createUser("rhId1", "rhuser1", false);
+        when(fetchUsersFromExternalServices.getUsersByUserPrincipals(Set.of("rhuser1"))).thenReturn(List.of(internalUser));
+
+        // adminsOnly=true with empty users would normally resolve the whole org's admins. Because this
+        // block only targets internal users, the org fallback must be suppressed: only rhuser1 is returned
+        // and no admin lookup is performed.
+        Set<User> recipients = recipientsResolver.findRecipients(
+                ORG_ID,
+                Set.of(new RecipientSettings(true, false, null, emptySet(), Set.of("rhuser1"))),
+                emptySet(),
+                emptySet(),
+                false
+        );
+
+        assertEquals(Set.of(internalUser), recipients);
+        verify(fetchUsersFromExternalServices, never()).getUsers(eq(ORG_ID), anyBoolean());
+        verify(fetchUsersFromExternalServices, times(1)).getUsersByUserPrincipals(Set.of("rhuser1"));
+    }
+
     public User createUser(String userId, String username, boolean isAdmin) {
         User user = new User();
         user.setUsername(username);

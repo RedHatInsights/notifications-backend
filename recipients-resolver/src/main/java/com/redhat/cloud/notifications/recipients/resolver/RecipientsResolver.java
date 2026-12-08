@@ -96,8 +96,9 @@ public class RecipientsResolver {
         Set<User> internalUsers = new HashSet<>(fetchingUsers.getUsersByUserPrincipals(internalUsernames));
         internalUsers.removeIf(user -> user.getEmail() != null && existingEmails.contains(user.getEmail().toLowerCase()));
 
-        Log.infof("%d internal users resolved for org ID %s: %s", internalUsers.size(), orgId,
-            internalUsers.stream().map(User::getUsername).collect(toSet()));
+        // Only the count is logged: the resolved usernames are Red Hat employee IT principals and
+        // logging them would leak who a given org targeted into log aggregation systems.
+        Log.infof("%d internal users resolved for org ID %s", internalUsers.size(), orgId);
         return internalUsers;
     }
 
