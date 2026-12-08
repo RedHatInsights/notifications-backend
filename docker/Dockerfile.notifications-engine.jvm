@@ -3,14 +3,14 @@
 ###
 
 # Build the project
-FROM registry.access.redhat.com/ubi9/openjdk-25:latest@sha256:c323486a7ff94b506f3eb010a0f87597419718004340e9dfbddfb7d97b2d6157 AS build
+FROM registry.access.redhat.com/ubi9/openjdk-25:latest@sha256:e5b15b9a94438d0164f15c7dcf1a21f26ab9fc34a2fa35e0e569e63c2cea60db AS build
 USER root
 COPY . /home/jboss
 WORKDIR /home/jboss
 RUN ./mvnw -s .mvn/settings.xml clean package -DskipTests -pl :notifications-engine -am --no-transfer-progress
 
 # Build the container
-FROM registry.access.redhat.com/ubi9/openjdk-25-runtime:latest@sha256:1db3895f42eecbabea53523a25da537901b7ce599c404e179c5e6e4cdf1cedef
+FROM registry.access.redhat.com/ubi9/openjdk-25-runtime:latest@sha256:b753ec2199c2871282009c1c48dfe11f750c2ac1cfe6acb7c98cd7c75d8c5de7
 
 # Update the base image packages
 USER root
