@@ -139,17 +139,10 @@ public class TestLightwellTemplate extends EmailTemplatesRendererHelper {
     }
 
     @Test
-    public void testSubmissionReceivedEmailTitle() {
-        Action action = createSubmissionReceivedAction("Acme Corp", "123456", "sub-42", "https://console.redhat.com/lightwell/submissions/sub-42");
-        eventTypeDisplayName = "Submission received";
-
-        String result = generateEmailSubject(LIGHTWELL_SUBMISSION_RECEIVED_EVENT_TYPE, action);
-        assertEquals("New Lightwell submission to process from Acme Corp", result);
-    }
-
-    @Test
-    public void testSubmissionReceivedEmailTitleFallsBackToCustomerId() {
-        Action action = createSubmissionReceivedAction(null, "123456", "sub-42", "https://console.redhat.com/lightwell/submissions/sub-42");
+    public void testSubmissionReceivedEmailTitleUsesCustomerId() {
+        // Only TAMs should know which CID maps to which customer, so the email
+        // identifies the customer by CID only.
+        Action action = createSubmissionReceivedAction("123456", "sub-42", "https://console.redhat.com/lightwell/submissions/sub-42");
         eventTypeDisplayName = "Submission received";
 
         String result = generateEmailSubject(LIGHTWELL_SUBMISSION_RECEIVED_EVENT_TYPE, action);
@@ -158,15 +151,14 @@ public class TestLightwellTemplate extends EmailTemplatesRendererHelper {
 
     @Test
     public void testSubmissionReceivedEmailBody() {
-        Action action = createSubmissionReceivedAction("Acme Corp", "123456", "sub-42", "https://console.redhat.com/lightwell/submissions/sub-42");
+        Action action = createSubmissionReceivedAction("123456", "sub-42", "https://console.redhat.com/lightwell/submissions/sub-42");
         eventTypeDisplayName = "Submission received";
         String result = generateEmailBody(LIGHTWELL_SUBMISSION_RECEIVED_EVENT_TYPE, action, false);
 
         assertTrue(result.contains(LIGHTWELL_LOGO));
         assertTrue(result.contains("New submission to process"));
 
-        // Customer identity
-        assertTrue(result.contains("Acme Corp"));
+        // Customer identity is the CID only
         assertTrue(result.contains("123456"));
 
         // The submission link lives only in the CTA button
@@ -177,11 +169,8 @@ public class TestLightwellTemplate extends EmailTemplatesRendererHelper {
         assertFalse(result.contains("Manage email preferences"));
     }
 
-    private static Action createSubmissionReceivedAction(String customerName, String customerId, String submissionId, String submissionUrl) {
+    private static Action createSubmissionReceivedAction(String customerId, String submissionId, String submissionUrl) {
         Context.ContextBuilder contextBuilder = new Context.ContextBuilder();
-        if (customerName != null) {
-            contextBuilder.withAdditionalProperty("customer_name", customerName);
-        }
         contextBuilder.withAdditionalProperty("customer_id", customerId);
         if (submissionId != null) {
             contextBuilder.withAdditionalProperty("submission_id", submissionId);
