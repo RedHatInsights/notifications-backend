@@ -1,13 +1,12 @@
-package com.redhat.cloud.notifications.processors.email;
+package com.redhat.cloud.notifications.models;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import java.util.Map;
 import java.util.Objects;
 
 /**
- * The aggregated data of one application, as the email connector expects it in the aggregated email. Copy of the
- * engine's inner class {@code EmailAggregationProcessor.ApplicationAggregatedData}: users whose lists of these are equal
- * receive the same email.
+ * The aggregated data of one application. Users whose lists of these are equal receive the same aggregated
+ * content.
  */
 public class ApplicationAggregatedData {
 

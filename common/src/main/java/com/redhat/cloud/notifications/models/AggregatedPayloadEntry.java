@@ -8,8 +8,9 @@ import java.util.UUID;
 
 /**
  * One entry of the aggregated payloads that the aggregator hands to the engine in the Action context of the
- * aggregation trigger, under {@link #CONTEXT_KEY}. An entry points at ONE ready-to-send email: the
- * {@code payload_details} row that holds the complete email notification, and the email endpoint it is sent through.
+ * aggregation trigger, under {@link #CONTEXT_KEY}. An entry points at the aggregated data of ONE group of
+ * recipients: the {@code payload_details} row that holds the stored {@link AggregatedDigest}, and the
+ * email endpoint it is sent through.
  * <p>
  * Contract between the aggregator (producer) and the engine (consumer):
  * <ul>
@@ -20,8 +21,8 @@ import java.util.UUID;
  *   <li>Both fields are mandatory: an entry missing one of them cannot be built, so a consumer treats it as unusable.</li>
  * </ul>
  *
- * @param payloadDetailsId the {@code payload_details} row that holds the stored email notification
- * @param endpointId       the email endpoint the stored notification is sent through
+ * @param payloadDetailsId the {@code payload_details} row that holds the stored aggregated content
+ * @param endpointId       the email endpoint the aggregated content is sent through
  */
 public record AggregatedPayloadEntry(
     @JsonProperty("payload_details_id") UUID payloadDetailsId,

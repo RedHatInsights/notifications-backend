@@ -1,26 +1,20 @@
 package com.redhat.cloud.notifications.processors.email;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.redhat.cloud.notifications.config.AggregatorConfig;
 import com.redhat.cloud.notifications.db.repositories.ApplicationRepository;
 import com.redhat.cloud.notifications.db.repositories.BundleRepository;
 import com.redhat.cloud.notifications.db.repositories.EndpointRepository;
+import com.redhat.cloud.notifications.models.AggregatedDigest;
 import com.redhat.cloud.notifications.models.AggregationCommand;
 import com.redhat.cloud.notifications.models.Application;
+import com.redhat.cloud.notifications.models.ApplicationAggregatedData;
 import com.redhat.cloud.notifications.models.Bundle;
 import com.redhat.cloud.notifications.models.Endpoint;
-import com.redhat.cloud.notifications.models.Environment;
 import com.redhat.cloud.notifications.models.SubscriptionType;
-import com.redhat.cloud.notifications.processors.email.connector.dto.EmailNotification;
-import com.redhat.cloud.notifications.processors.email.connector.dto.RecipientSettings;
 import com.redhat.cloud.notifications.recipients.User;
-import com.redhat.cloud.notifications.recipients.request.EndpointRecipientSettings;
 import io.quarkus.logging.Log;
-import io.vertx.core.json.JsonArray;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,9 +23,8 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * Builds the aggregated emails of ONE org and bundle: the same {@link EmailNotification}s the engine's
- * {@code EmailAggregationProcessor} builds today (one per group of users that receive identical data), but without
- * sending them. It does not touch the database for writing, so a failure leaves nothing behind.
+ * Builds the digests of ONE org and bundle: one {@link AggregatedDigest} per group of users that receive
+ * identical data. It does not touch the database for writing, so a failure leaves nothing behind.
  * <p>
  * Differences with the engine on purpose: a failure while aggregating ANY application aborts the whole build (the engine
  * logs it and carries on with the other applications), so that the caller can fall back to the engine's own aggregation
@@ -41,10 +34,10 @@ import java.util.stream.Collectors;
 public class AggregatedDigestBuilder {
 
     /**
-     * @param endpoint      the email endpoint the notifications are sent through (the first one, as the engine does)
-     * @param notifications one notification per group of users that receive identical data
+     * @param endpoint the email endpoint the digests are sent through (the first one, as the engine does)
+     * @param digests  one digest per group of users that receive identical data
      */
-    public record Digests(Endpoint endpoint, List<EmailNotification> notifications) {
+    public record Digests(Endpoint endpoint, List<AggregatedDigest> digests) {
         static final Digests NONE = new Digests(null, List.of());
     }
 
@@ -60,18 +53,9 @@ public class AggregatedDigestBuilder {
     @Inject
     EmailAggregator emailAggregator;
 
-    @Inject
-    AggregatorConfig aggregatorConfig;
-
-    @Inject
-    ObjectMapper objectMapper;
-
-    @Inject
-    Environment environment;
-
     /**
      * @param aggregationCommands the commands of ONE org and bundle
-     * @return the notifications to send, or none when there is no email endpoint or nobody to send to
+     * @return the digests, or none when there is no email endpoint or nobody to send to
      * @throws RuntimeException if aggregating any of the applications fails
      */
     public Digests build(List<AggregationCommand> aggregationCommands) {
@@ -91,30 +75,20 @@ public class AggregatedDigestBuilder {
         Map<User, List<ApplicationAggregatedData>> userData = aggregateByApplication(aggregationCommands);
         Map<List<ApplicationAggregatedData>, Set<User>> usersWithSameData = groupUsersByAggregatedData(userData);
 
-        Set<RecipientSettings> recipientSettings = extractRecipientSettings(endpoints);
-        List<EmailNotification> notifications = new ArrayList<>();
+        Endpoint endpoint = endpoints.getFirst();
+        List<AggregatedDigest> digests = new ArrayList<>();
         usersWithSameData.forEach((appDataList, users) -> {
-            Set<String> recipientsUsernames = users.stream().map(User::getUsername).collect(Collectors.toSet());
-            /*
-             * The recipients were determined while aggregating (see EmailAggregator) using the recipients-resolver and
-             * the subscription records. The subscribedByDefault value below only means that the recipients-resolver
-             * considers the subscribers passed in the request as the recipient candidates of the aggregated email.
-             * The recipient list was already computed using authz constraints, so they are not passed again.
-             */
-            notifications.add(new EmailNotification(
-                aggregatorConfig.getRhHccSender(),
+            Set<String> recipients = users.stream().map(User::getUsername).collect(Collectors.toSet());
+            digests.add(new AggregatedDigest(
                 orgId,
-                recipientSettings,
-                recipientsUsernames,
-                Collections.emptySet(),
-                false,
-                null,
-                buildFullConnectorTemplateContext(appDataList, bundle),
-                true,
-                subscriptionType
-            ));
+                endpoint.getId(),
+                subscriptionType,
+                recipients,
+                bundle.getName(),
+                bundle.getDisplayName(),
+                List.copyOf(appDataList)));
         });
-        return new Digests(endpoints.getFirst(), notifications);
+        return new Digests(endpoint, digests);
     }
 
     /*
@@ -166,7 +140,7 @@ public class AggregatedDigestBuilder {
     }
 
     /*
-     * Groups users who have identical aggregated data so they can share a single rendered email.
+     * Groups users who have identical aggregated data so they can share a single digest.
      */
     private Map<List<ApplicationAggregatedData>, Set<User>> groupUsersByAggregatedData(
             Map<User, List<ApplicationAggregatedData>> userData) {
@@ -174,25 +148,5 @@ public class AggregatedDigestBuilder {
             .collect(Collectors.groupingBy(userData::get, Collectors.toSet()));
         Log.debugf("Grouped %d users into %d aggregated-data groups", userData.size(), grouped.size());
         return grouped;
-    }
-
-    /*
-     * The engine combines the settings of the endpoints with the recipients of the trigger event. The aggregation trigger
-     * carries no recipients, so only the endpoint settings remain.
-     */
-    private static Set<RecipientSettings> extractRecipientSettings(List<Endpoint> endpoints) {
-        return endpoints.stream()
-            .map(EndpointRecipientSettings::new)
-            .map(RecipientSettings::new)
-            .collect(Collectors.toSet());
-    }
-
-    private Map<String, Object> buildFullConnectorTemplateContext(List<ApplicationAggregatedData> action, Bundle bundle) {
-        Map<String, Object> additionalContext = new HashMap<>();
-        additionalContext.put("environment", environment);
-        additionalContext.put("bundle_name", bundle.getName());
-        additionalContext.put("bundle_display_name", bundle.getDisplayName());
-        additionalContext.put("application_aggregated_data_list", new JsonArray(objectMapper.convertValue(action, List.class)));
-        return additionalContext;
     }
 }

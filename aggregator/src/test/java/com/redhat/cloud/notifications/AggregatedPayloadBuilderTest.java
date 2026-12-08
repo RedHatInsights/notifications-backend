@@ -1,6 +1,5 @@
 package com.redhat.cloud.notifications;
 
-import com.redhat.cloud.notifications.config.AggregatorConfig;
 import com.redhat.cloud.notifications.helpers.ResourceHelpers;
 import com.redhat.cloud.notifications.helpers.TestHelpers;
 import com.redhat.cloud.notifications.models.AggregatedPayloadEntry;
@@ -43,10 +42,9 @@ class AggregatedPayloadBuilderTest {
 
     private static final String ORG_ID = "enricherOrg";
 
-    // The keys the email connector reads from the stored contents (its EmailNotification record plus org_id/endpoint_id)
+    // The keys of the stored digest (AggregatedDigest)
     private static final Set<String> EXPECTED_CONTENT_KEYS = Set.of(
-        "email_sender", "org_id", "recipient_settings", "subscribers", "unsubscribers", "subscribed_by_default",
-        "recipients_authorization_criterion", "event_data", "id_daily_digest", "subscription_type", "endpoint_id");
+        "org_id", "endpoint_id", "subscription_type", "recipients", "bundle_name", "bundle_display_name", "applications");
 
     @Inject
     ResourceHelpers helpers;
@@ -60,9 +58,6 @@ class AggregatedPayloadBuilderTest {
     @InjectMock
     EmailAggregator emailAggregator;
 
-    @InjectMock
-    AggregatorConfig aggregatorConfig;
-
     Application advisor;
     EventType eventType;
     Endpoint endpoint;
@@ -72,7 +67,6 @@ class AggregatedPayloadBuilderTest {
     void setUp() {
         helpers.purgeEventAggregations();
         helpers.purgeEndpoints();
-        when(aggregatorConfig.getRhHccSender()).thenReturn("sender@example.com");
         advisor = helpers.findOrCreateApplication("rhel", "advisor");
         eventType = helpers.findOrCreateEventType(advisor.getId(), "enricher-event-type");
         endpoint = helpers.createReadyEmailEndpoint(ORG_ID, eventType, false);
@@ -109,10 +103,10 @@ class AggregatedPayloadBuilderTest {
             assertEquals(EXPECTED_CONTENT_KEYS, contents.fieldNames());
             assertEquals(ORG_ID, contents.getString("org_id"));
             assertEquals(endpoint.getId().toString(), contents.getString("endpoint_id"));
-            assertEquals("sender@example.com", contents.getString("email_sender"));
             assertEquals("DAILY", contents.getString("subscription_type"));
-            assertEquals(true, contents.getBoolean("id_daily_digest"));
-            assertEquals(1, contents.getJsonArray("subscribers").size());
+            assertEquals("rhel", contents.getString("bundle_name"));
+            assertEquals(1, contents.getJsonArray("recipients").size());
+            assertEquals(1, contents.getJsonArray("applications").size());
         }
         assertEquals(Set.of("alice", "bob"), usernamesOf(entries));
     }
@@ -150,7 +144,7 @@ class AggregatedPayloadBuilderTest {
         Set<String> usernames = new java.util.HashSet<>();
         for (Map<String, Object> entry : entries) {
             PayloadDetails stored = entityManager.find(PayloadDetails.class, UUID.fromString((String) entry.get("payload_details_id")));
-            new JsonObject(stored.getContents()).getJsonArray("subscribers").forEach(subscriber -> usernames.add((String) subscriber));
+            new JsonObject(stored.getContents()).getJsonArray("recipients").forEach(recipient -> usernames.add((String) recipient));
         }
         return usernames;
     }

@@ -82,7 +82,6 @@ class DailyAggregatedPayloadsEndToEndTest {
         connector.sink(DailyEmailAggregationJob.EGRESS_CHANNEL).clear();
         referenceTime = AggregationTimeHelper.computeReferenceTime();
         when(aggregatorConfig.getDefaultDailyDigestTime()).thenReturn(referenceTime.toLocalTime());
-        when(aggregatorConfig.getRhHccSender()).thenReturn("sender@example.com");
         when(aggregatorConfig.isNewAggregationPipelineEnabled(FLAGGED_ORG)).thenReturn(true);
     }
 
@@ -126,7 +125,7 @@ class DailyAggregatedPayloadsEndToEndTest {
             assertNotNull(stored);
             JsonObject contents = new JsonObject(stored.getContents());
             assertEquals(FLAGGED_ORG, contents.getString("org_id"));
-            assertEquals(List.of("alice"), contents.getJsonArray("subscribers").getList());
+            assertEquals(List.of("alice"), contents.getJsonArray("recipients").getList());
         }
     }
 

@@ -2,12 +2,11 @@ package com.redhat.cloud.notifications.processors.email;
 
 import com.redhat.cloud.notifications.db.repositories.EmailAggregationRepository;
 import com.redhat.cloud.notifications.db.repositories.PayloadDetailsRepository;
+import com.redhat.cloud.notifications.models.AggregatedDigest;
 import com.redhat.cloud.notifications.models.AggregatedPayloadEntry;
 import com.redhat.cloud.notifications.models.AggregationCommand;
-import com.redhat.cloud.notifications.models.Endpoint;
 import com.redhat.cloud.notifications.models.Event;
 import com.redhat.cloud.notifications.models.PayloadDetails;
-import com.redhat.cloud.notifications.processors.email.connector.dto.EmailNotification;
 import io.quarkus.logging.Log;
 import io.vertx.core.json.JsonObject;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -18,8 +17,8 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The new aggregation pipeline: builds the aggregated emails of an org and bundle, saves each one to
- * {@code payload_details} and returns one {@link AggregatedPayloadEntry} per email for the trigger.
+ * The new aggregation pipeline: builds the digests of an org and bundle, saves one row per recipient group to
+ * {@code payload_details} and returns one {@link AggregatedPayloadEntry} per group for the trigger.
  */
 @ApplicationScoped
 public class AggregatedPayloadBuilder {
@@ -37,28 +36,21 @@ public class AggregatedPayloadBuilder {
         // Everything is built before anything is saved, and all rows are saved in one transaction, so a failure
         // leaves no rows behind.
         AggregatedDigestBuilder.Digests digests = aggregatedDigestBuilder.build(aggregationCommands);
-        if (digests.notifications().isEmpty()) {
+        if (digests.digests().isEmpty()) {
             return List.of();
         }
 
         Event anchorEvent = findAnchorEvent(aggregationCommands);
-        Endpoint endpoint = digests.endpoint();
 
         List<PayloadDetails> payloadDetailsList = new ArrayList<>();
-        for (EmailNotification notification : digests.notifications()) {
-            JsonObject contents = JsonObject.mapFrom(notification);
-            // The same two keys the engine's ConnectorSender adds to the payload: the email connector restores them from
-            // the stored contents.
-            contents.put("org_id", aggregationCommands.getFirst().getOrgId());
-            contents.put("endpoint_id", endpoint.getId());
-
-            payloadDetailsList.add(new PayloadDetails(anchorEvent, contents));
+        for (AggregatedDigest digest : digests.digests()) {
+            payloadDetailsList.add(new PayloadDetails(anchorEvent, JsonObject.mapFrom(digest)));
         }
         payloadDetailsRepository.saveAll(payloadDetailsList);
 
         // The ids are generated when the rows are persisted.
         List<Map<String, Object>> entries = payloadDetailsList.stream()
-            .map(payloadDetails -> new AggregatedPayloadEntry(payloadDetails.getId(), endpoint.getId()).toMap())
+            .map(payloadDetails -> new AggregatedPayloadEntry(payloadDetails.getId(), digests.endpoint().getId()).toMap())
             .toList();
         Log.debugf("[org_id: %s] Saved %d aggregated payloads", aggregationCommands.getFirst().getOrgId(), entries.size());
         return entries;

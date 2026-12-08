@@ -140,7 +140,7 @@ class WeeklyAggregatedPayloadsEndToEndTest {
             JsonObject contents = new JsonObject(stored.getContents());
             assertEquals(FLAGGED_ORG, contents.getString("org_id"));
             assertEquals("WEEKLY", contents.getString("subscription_type"));
-            assertEquals(List.of("alice"), contents.getJsonArray("subscribers").getList());
+            assertEquals(List.of("alice"), contents.getJsonArray("recipients").getList());
         }
     }
 

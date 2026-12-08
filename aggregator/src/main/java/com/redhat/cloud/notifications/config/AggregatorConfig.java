@@ -38,8 +38,6 @@ public class AggregatorConfig {
     private static final String METRICS_SCRAPE_KEEP_ALIVE_SECONDS = "notifications.aggregator.metrics.scrape-keep-alive-seconds";
     private static final int DEFAULT_METRICS_SCRAPE_KEEP_ALIVE_SECONDS = 150;
     private static final String NOTIFICATIONS_DEFAULT_DAILY_DIGEST_TIME = "notifications.default.daily.digest.time";
-    private static final String NOTIFICATIONS_EMAIL_SENDER_HYBRID_CLOUD_CONSOLE = "notifications.email.sender.hybrid.cloud.console";
-    private static final String RH_HCC_SENDER = "\"Red Hat Hybrid Cloud Console\" noreply@redhat.com";
     private static final String PROMETHEUS_PUSHGATEWAY_URL = "prometheus.pushgateway.url";
     // Must exceed max_maintenance_window + max_run_duration to avoid resetting a live claim.
     private static final String WEEKLY_STALE_CLAIM_THRESHOLD_HOURS = "notifications.weekly.stale-claim-threshold-hours";
@@ -47,12 +45,10 @@ public class AggregatorConfig {
     /*
      * Unleash configuration
      */
-    // The severity filter toggle belongs to the engine: its name carries the engine's application name
-    // (ToggleRegistry), so the aggregator has to use the literal name instead of registering its own.
-    private static final String ENGINE_INCLUDE_SEVERITY_TO_FILTER_RECIPIENTS_TOGGLE = "notifications-engine.include-severity-to-filter-recipients.enabled";
     private String activeClusterToggle;
     private String suspendWeeklyAggregation;
     private String newAggregationPipelineToggle;
+    private String includeSeverityToFilterRecipientsToggle;
 
     @ConfigProperty(name = CLUSTER_ID)
     Optional<String> clusterId;
@@ -65,13 +61,6 @@ public class AggregatorConfig {
 
     @ConfigProperty(name = NOTIFICATIONS_DEFAULT_DAILY_DIGEST_TIME, defaultValue = "00:00")
     LocalTime defaultDailyDigestTime;
-
-    /**
-     * The email sender address for the Red Hat Hybrid Cloud Console. The engine resolves this same address for the
-     * console/notifications aggregation trigger (see its EmailActorsResolver), so it is the only sender needed here.
-     */
-    @ConfigProperty(name = NOTIFICATIONS_EMAIL_SENDER_HYBRID_CLOUD_CONSOLE, defaultValue = RH_HCC_SENDER)
-    String rhHccSender;
 
     @ConfigProperty(name = PROMETHEUS_PUSHGATEWAY_URL, defaultValue = "http://localhost:8080")
     String prometheusPushGatewayUrl;
@@ -93,6 +82,7 @@ public class AggregatorConfig {
         activeClusterToggle = toggleRegistry.register("notifications-aggregator-active-cluster", true);
         suspendWeeklyAggregation = toggleRegistry.register("notifications-aggregator-suspend-weekly-aggregation", true);
         newAggregationPipelineToggle = toggleRegistry.register("notifications-aggregator-new-aggregation-pipeline", true);
+        includeSeverityToFilterRecipientsToggle = toggleRegistry.register("include-severity-to-filter-recipients", true);
         Log.infof("Registered Unleash toggle: %s", activeClusterToggle);
     }
 
@@ -209,13 +199,8 @@ public class AggregatorConfig {
         return unleash.isEnabled(newAggregationPipelineToggle, UnleashContextBuilder.buildUnleashContextWithOrgId(orgId), false);
     }
 
-    public String getRhHccSender() {
-        return rhHccSender;
-    }
-
     /**
-     * Same evaluation as the engine's {@code EngineConfig.isIncludeSeverityToFilterRecipientsEnabled}, on the engine's
-     * own toggle, so both modules filter recipients by severity under exactly the same conditions.
+     * Whether recipients should be filtered by event severity for the given org and application.
      */
     public boolean isIncludeSeverityToFilterRecipientsEnabled(String orgId, UUID applicationId) {
         final UnleashContext.Builder builder = UnleashContext.builder();
@@ -226,7 +211,7 @@ public class AggregatorConfig {
             builder.addProperty("applicationId", applicationId.toString());
         }
 
-        return unleash.isEnabled(ENGINE_INCLUDE_SEVERITY_TO_FILTER_RECIPIENTS_TOGGLE, builder.build(), false);
+        return unleash.isEnabled(includeSeverityToFilterRecipientsToggle, builder.build(), false);
     }
 
     void logConfigAtStartup(@Observes Startup event) {
