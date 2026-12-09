@@ -151,7 +151,8 @@ public class EmailMessageHandler extends MessageHandler {
 
         // Phase 3: Resolve recipients
         Set<String> recipientsList = resolveRecipientUsers(orgId, emailNotification).stream()
-            .map(User::getEmail).filter(email -> email != null && !email.isBlank()).collect(toSet());
+            .map(User::getEmail).filter(email -> email != null && !email.isBlank())
+            .map(String::toLowerCase).collect(toSet());
         recipientsList.addAll(directEmails);
 
         // Phase 4: Send to BOP
@@ -183,7 +184,12 @@ public class EmailMessageHandler extends MessageHandler {
         // Resolved users carry a known locale, so they take precedence over direct emails.
         for (User user : resolveRecipientUsers(orgId, emailNotification)) {
             String email = user.getEmail();
-            if (email == null || email.isBlank() || !seenEmails.add(email)) {
+            if (email == null || email.isBlank()) {
+                continue;
+            }
+            // Normalize to lower case so dedup against direct/internal emails is case-insensitive.
+            email = email.toLowerCase();
+            if (!seenEmails.add(email)) {
                 continue;
             }
             Locale locale = LocaleUtils.toLocale(user.getLocaleCode());
@@ -291,6 +297,10 @@ public class EmailMessageHandler extends MessageHandler {
         return emailNotification.recipientSettings().stream()
             .filter(settings -> settings.getEmails() != null)
             .flatMap(settings -> settings.getEmails().stream())
+            .filter(email -> email != null && !email.isBlank())
+            // Emails are case-insensitive: normalize to lower case so the same address provided in a
+            // different case (here or as a resolved user's email) is deduplicated rather than sent twice.
+            .map(email -> email.trim().toLowerCase())
             .collect(Collectors.toCollection(HashSet::new));
     }
 
@@ -299,7 +309,8 @@ public class EmailMessageHandler extends MessageHandler {
             .filter(settings -> settings.getInternalEmails() != null)
             .flatMap(settings -> settings.getInternalEmails().stream())
             .filter(email -> email != null && !email.isBlank())
-            .map(String::trim)
+            // See extractDirectEmails: normalize to lower case for case-insensitive deduplication.
+            .map(email -> email.trim().toLowerCase())
             .collect(Collectors.toCollection(HashSet::new));
     }
 

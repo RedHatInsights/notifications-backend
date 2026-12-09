@@ -9,14 +9,17 @@ import com.redhat.cloud.notifications.db.repositories.EndpointRepository;
 import com.redhat.cloud.notifications.ingress.Action;
 import com.redhat.cloud.notifications.ingress.Context;
 import com.redhat.cloud.notifications.ingress.Event;
+import com.redhat.cloud.notifications.ingress.InternalUsers;
 import com.redhat.cloud.notifications.ingress.Metadata;
 import com.redhat.cloud.notifications.ingress.Payload;
+import com.redhat.cloud.notifications.ingress.Recipient;
 import com.redhat.cloud.notifications.models.Application;
 import com.redhat.cloud.notifications.models.Endpoint;
 import com.redhat.cloud.notifications.models.EndpointType;
 import com.redhat.cloud.notifications.models.EventAggregationCriterion;
 import com.redhat.cloud.notifications.models.EventType;
 import com.redhat.cloud.notifications.models.SystemSubscriptionProperties;
+import com.redhat.cloud.notifications.processors.email.connector.dto.RecipientSettings;
 import com.redhat.cloud.notifications.recipients.User;
 import com.redhat.cloud.notifications.recipients.recipientsresolver.RecipientsResolverService;
 import com.redhat.cloud.notifications.recipients.recipientsresolver.pojo.RecipientsQuery;
@@ -33,6 +36,7 @@ import org.eclipse.microprofile.rest.client.inject.RestClient;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -51,6 +55,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -225,6 +230,43 @@ class EmailAggregatorTest {
         assertEquals(5, getNewRecommendationsSize(result.get(user)));
     }
 
+    @Test
+    void shouldExcludeInternalUsersFromDigests() {
+        initDataForSubscriptionTests();
+        resourceHelpers.createEventTypeEmailSubscription("org-1", "user-2", eventType1, DAILY);
+
+        // The aggregated event explicitly targets internal users (Red Hat employees) on top of org users.
+        Recipient recipient = new Recipient();
+        recipient.setOnlyAdmins(false);
+        recipient.setIgnoreUserPreferences(false);
+        InternalUsers internalUsers = new InternalUsers();
+        internalUsers.setUsernames(List.of("rh-employee"));
+        internalUsers.setEmails(List.of("rh-employee@redhat.com"));
+        recipient.setInternalUsers(internalUsers);
+
+        JsonObject payload = createAdvisorPayload("org-1", "rule-" + RandomStringUtils.secure().next(10), List.of(recipient));
+        resourceHelpers.addEventEmailAggregation("org-1", "rhel", "advisor", payload, false, Severity.MODERATE, "new-recommendation");
+
+        Application advisorApp = resourceHelpers.findApp("rhel", "advisor");
+        EventAggregationCriterion aggregationKey = new EventAggregationCriterion(AGGREGATION_KEY.getOrgId(), advisorApp.getBundleId(), advisorApp.getId(), AGGREGATION_KEY.getBundle(), AGGREGATION_KEY.getApplication());
+
+        emailAggregator.getAggregated(application.getId(), aggregationKey, DAILY,
+            LocalDateTime.now(ZoneOffset.UTC).minusMinutes(1), LocalDateTime.now(ZoneOffset.UTC).plusMinutes(1));
+
+        // Internal users must never reach the recipients resolver during aggregation: digests are built on
+        // org subscribers, and internal users (non-members of the org) would be dropped at the send step anyway.
+        ArgumentCaptor<RecipientsQuery> captor = ArgumentCaptor.forClass(RecipientsQuery.class);
+        verify(recipientsResolverService, atLeastOnce()).getRecipients(captor.capture());
+        for (RecipientsQuery query : captor.getAllValues()) {
+            for (RecipientSettings settings : query.recipientSettings) {
+                assertTrue(settings.getInternalUsernames() == null || settings.getInternalUsernames().isEmpty(),
+                    "Internal usernames must not be forwarded to the recipients resolver for digests");
+                assertTrue(settings.getInternalEmails() == null || settings.getInternalEmails().isEmpty(),
+                    "Internal emails must not be forwarded to the recipients resolver for digests");
+            }
+        }
+    }
+
     private Map<User, Map<String, Object>> aggregate() {
         Map<User, Map<String, Object>> result = new HashMap<>();
 
@@ -244,12 +286,17 @@ class EmailAggregatorTest {
     }
 
     private static JsonObject createAdvisorPayload(String orgId, String ruleId) {
+        return createAdvisorPayload(orgId, ruleId, List.of());
+    }
+
+    private static JsonObject createAdvisorPayload(String orgId, String ruleId, List<Recipient> recipients) {
         Action action = new Action();
         action.setBundle("rhel");
         action.setApplication("advisor");
         action.setTimestamp(LocalDateTime.now());
         action.setEventType("new-recommendation");
         action.setOrgId(orgId);
+        action.setRecipients(recipients);
 
         action.setContext(
                 new Context.ContextBuilder()

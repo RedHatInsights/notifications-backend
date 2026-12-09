@@ -199,9 +199,12 @@ public class EmailAggregator {
                 return recipients.stream().map(r -> {
                     JsonObject recipient = (JsonObject) r;
                     return recipient.mapTo(Recipient.class);
-                }).map(r -> new ActionRecipientSettings(r.getOnlyAdmins(), r.getIgnoreUserPreferences(), r.getUsers(), r.getEmails(),
-                    r.getInternalUsers() == null ? null : r.getInternalUsers().getUsernames(),
-                    r.getInternalUsers() == null ? null : r.getInternalUsers().getEmails()));
+                })
+                    // Internal users are intentionally excluded from daily/weekly digests: the aggregation
+                    // and the later send step (EmailAggregationProcessor.sendAggregatedEmails) are keyed on
+                    // org subscribers, and internal users (non-members of the org) would be dropped there
+                    // anyway. Omitting their fields avoids pointless IT lookups during aggregation.
+                    .map(r -> new ActionRecipientSettings(r.getOnlyAdmins(), r.getIgnoreUserPreferences(), r.getUsers(), r.getEmails()));
             }
         }
         return Stream.empty();

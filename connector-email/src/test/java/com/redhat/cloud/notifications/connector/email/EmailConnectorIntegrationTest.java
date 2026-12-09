@@ -424,6 +424,34 @@ class EmailConnectorIntegrationTest extends BaseConnectorIntegrationTest {
     }
 
     @Test
+    void testEmailsAreDeduplicatedCaseInsensitively() throws Exception {
+        // Non-localized path (single BOP send). The same address is provided both as a resolved user's
+        // email and as a direct email, in different cases. Email addresses are case-insensitive, so the
+        // two must collapse into a single recipient instead of being sent the notification twice.
+        User user = TestUtils.createUser("rh-user");
+        user.setEmail("Mixed.Case@Redhat.com");
+        String strUsers = objectMapper.writeValueAsString(Set.of(user));
+        setupMocks(200, strUsers, 200, 0);
+
+        JsonObject payload = buildEmailPayload(buildInstantEmailContext(), false, Set.of("mixed.case@redhat.com"));
+        String cloudEventId = sendCloudEventMessage(payload);
+
+        JsonObject data = waitForOutgoingMessage(cloudEventId);
+        assertTrue(data.getBoolean("successful"));
+        assertEquals(1, data.getJsonObject("details").getInteger(TOTAL_RECIPIENTS_KEY));
+
+        @SuppressWarnings("unchecked")
+        final ArgumentCaptor<List<String>> listCaptor = ArgumentCaptor.forClass((Class) List.class);
+        verify(bopManager, times(1))
+            .sendToBop(listCaptor.capture(), anyString(), anyString(), anyString());
+
+        Set<String> receivedEmails = new HashSet<>();
+        listCaptor.getAllValues().forEach(receivedEmails::addAll);
+        // The two case-variants collapse to a single lower-cased address.
+        assertEquals(Set.of("mixed.case@redhat.com"), receivedEmails);
+    }
+
+    @Test
     void testLocalizedInstantEmailRendersSubjectPerLocale() throws Exception {
         // Enable the localized-emails toggle for this notification's org.
         doReturn(true).when(emailConnectorConfig).isLocalizedEmailsEnabled(anyString());
