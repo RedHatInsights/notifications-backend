@@ -691,6 +691,27 @@ lightwell_lightwell_java_remediated() {
 }'
 }
 
+# -----------------------------------------------------------------------------
+# lightwell / lightwell / submission-received
+# -----------------------------------------------------------------------------
+# Internal TAM email. By design the customer is identified by CID only -- the
+# payload carries no customer name.
+lightwell_lightwell_submission_received() {
+    send_event "lightwell / lightwell / submission-received" '{
+    "bundle": "lightwell",
+    "application": "lightwell",
+    "event_type": "submission-received",
+    "timestamp": "'"$TIMESTAMP"'",
+    "org_id": "'"$ORG_ID"'",
+    "context": {
+        "customer_id": "123456",
+        "submission_id": "sub-42",
+        "submission_url": "https://console.redhat.com/lightwell/submissions/sub-42"
+    },
+    "events": []
+}'
+}
+
 # =============================================================================
 # OPENSHIFT
 # =============================================================================
@@ -2345,6 +2366,7 @@ ALL_EVENTS=(
     "console_sources_availability_status"
     # lightwell / lightwell
     "lightwell_lightwell_java_remediated"
+    "lightwell_lightwell_submission_received"
     # openshift / advisor
     "openshift_advisor_new_recommendation"
     # openshift / cluster-manager
