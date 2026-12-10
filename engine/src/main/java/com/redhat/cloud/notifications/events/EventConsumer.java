@@ -34,14 +34,9 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletionStage;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.LinkedBlockingQueue;
-import java.util.concurrent.ThreadPoolExecutor;
 
 import static com.redhat.cloud.notifications.events.KafkaMessageDeduplicator.MESSAGE_ID_HEADER;
-import static java.util.concurrent.TimeUnit.SECONDS;
 
 @ApplicationScoped
 public class EventConsumer {
@@ -93,9 +88,6 @@ public class EventConsumer {
     KafkaHeadersExtractor kafkaHeadersExtractor;
 
     @Inject
-    EngineConfig config;
-
-    @Inject
     RecipientsAuthorizationCriterionExtractor recipientsAuthorizationCriterionExtractor;
 
     @Inject
@@ -109,61 +101,18 @@ public class EventConsumer {
     private Counter rejectedCounter;
     private Counter processingErrorCounter;
     private Counter processingExceptionCounter;
-    private ExecutorService executor;
 
     @PostConstruct
     public void init() {
         rejectedCounter = registry.counter(REJECTED_COUNTER_NAME);
         processingErrorCounter = registry.counter(PROCESSING_ERROR_COUNTER_NAME);
         processingExceptionCounter = registry.counter(PROCESSING_EXCEPTION_COUNTER_NAME);
-
-        /*
-         * The ThreadPoolExecutor#submit method from this executor is blocking. If it is called while all threads from
-         * the pool are busy, the calling thread will wait until a thread from the pool is available.
-         */
-        // TODO After we've confirmed the async processing works, additional code will be needed to shutdown the executor gracefully (wait until all threads are done with their work).
-        executor = new ThreadPoolExecutor(
-                config.getEventConsumerCoreThreadPoolSize(),
-                config.getEventConsumerMaxThreadPoolSize(),
-                config.getEventConsumerKeepAliveTimeSeconds(),
-                SECONDS,
-                buildBlockingQueue()
-        );
-    }
-
-    private BlockingQueue<Runnable> buildBlockingQueue() {
-        return new LinkedBlockingQueue<>(config.getEventConsumerQueueCapacity()) {
-            @Override
-            public boolean offer(Runnable runnable) {
-                try {
-                    /*
-                     * The ThreadPoolExecutor internal implementation can only insert elements in the queue by calling
-                     * the BlockingQueue#offer method, which is not a blocking method. Since we need a blocking behavior
-                     * to prevent Kafka messages from being consumed when all threads are busy, the call is delegated to
-                     * the BlockingQueue#put method.
-                     */
-                    put(runnable);
-                    return true;
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return false;
-                }
-            }
-        };
     }
 
     @Incoming(INGRESS_CHANNEL)
     @Blocking
     public CompletionStage<Void> consume(Message<String> message) {
-        if (config.isAsyncEventProcessing()) {
-            /*
-             * Even though the processing will be asynchronous, this call will block the current thread until a thread
-             * from the pool is available.
-             */
-            executor.submit(() -> process(message));
-        } else {
-            process(message);
-        }
+        process(message);
         return message.ack();
     }
 
@@ -236,7 +185,7 @@ public class EventConsumer {
                 tags.computeIfAbsent(TAG_KEY_APPLICATION, key -> eventType.getApplication().getName());
                 tags.computeIfAbsent(TAG_KEY_EVENT_TYPE, key -> eventType.getName());
 
-                if (config.isBlacklistedEventType(eventType.getId())) {
+                if (engineConfig.isBlacklistedEventType(eventType.getId())) {
                     Log.debugf("Skipping event type [id=%s, name=%s] because it was blacklisted", eventType.getId(), eventType.getName());
                     registry.counter(
                         PROCESSING_BLACKLISTED_COUNTER_NAME,

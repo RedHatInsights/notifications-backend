@@ -12,15 +12,6 @@ Note: `ExportEventListener` imports `io.smallrye.common.annotation.Blocking` ins
 
 In `connector-common-v2`, the `MessageConsumer` uses `@Blocking("connector-thread-pool")` combined with `@RunOnVirtualThread`. Each connector module sets the concurrency via `smallrye.messaging.worker.connector-thread-pool.max-concurrency=20` in its `application.properties`. Preserve both annotations when modifying connector-v2 message handlers.
 
-### Engine Async Event Processing Thread Pool
-
-`EventConsumer` creates a custom `ThreadPoolExecutor` with a `LinkedBlockingQueue` whose `offer()` delegates to `put()`, making the submit call block when all threads are busy. This is intentional backpressure -- do not replace with a standard queue. Pool sizing is configured via:
-- `notifications.event-consumer.core-thread-pool-size` (default: 10)
-- `notifications.event-consumer.max-thread-pool-size` (default: 10)
-- `notifications.event-consumer.queue-capacity` (default: 1)
-
-The small queue capacity is deliberate. The blocking `offer()` prevents unbounded Kafka message consumption when threads are saturated.
-
 ## Kafka Channel Backpressure
 
 ### Pausable Channels

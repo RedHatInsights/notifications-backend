@@ -60,7 +60,7 @@ Every Kafka message from the engine carries an `x-rh-notifications-connector` he
 
 ## Engine Event Consumption
 
-`EventConsumer` reads from the `ingress` channel with `@Incoming` and `@Blocking`. It supports an async processing mode (toggled via Unleash `async-event-processing`) that offloads work to a `ThreadPoolExecutor` with a blocking `LinkedBlockingQueue` to apply backpressure.
+`EventConsumer` reads from the `ingress` channel with `@Incoming` and `@Blocking`. It processes events synchronously on the blocking worker thread.
 
 When adding new processing steps, add them in the `process(Message<String>)` method. Always annotate with `@ActivateRequestContext` when the method needs a CDI request context.
 

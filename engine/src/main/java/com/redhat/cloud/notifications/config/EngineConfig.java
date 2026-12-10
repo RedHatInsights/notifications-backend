@@ -25,10 +25,6 @@ public class EngineConfig {
      */
     private static final String DEFAULT_TEMPLATE = "notifications.use-default-template";
     private static final String EMAILS_ONLY_MODE = "notifications.emails-only-mode.enabled";
-    private static final String EVENT_CONSUMER_CORE_THREAD_POOL_SIZE = "notifications.event-consumer.core-thread-pool-size";
-    private static final String EVENT_CONSUMER_MAX_THREAD_POOL_SIZE = "notifications.event-consumer.max-thread-pool-size";
-    private static final String EVENT_CONSUMER_KEEP_ALIVE_TIME_SECONDS = "notifications.event-consumer.keep-alive-time-seconds";
-    private static final String EVENT_CONSUMER_QUEUE_CAPACITY = "notifications.event-consumer.queue-capacity";
     private static final String SECURED_EMAIL_TEMPLATES = "notifications.use-secured-email-templates.enabled";
     private static final String KAFKA_TOCAMEL_MAXIMUM_REQUEST_SIZE = "mp.messaging.outgoing.tocamel.max.request.size";
     private static final String PROCESSOR_CONNECTORS_MAX_SERVER_ERRORS = "processor.connectors.max-server-errors";
@@ -54,7 +50,6 @@ public class EngineConfig {
     /*
      * Unleash configuration
      */
-    private String asyncEventProcessingToggle;
     private String drawerToggle;
     private String exportServiceHccClusterToggle;
     private String kafkaConsumedTotalCheckerToggle;
@@ -86,18 +81,6 @@ public class EngineConfig {
     // Only used in special environments.
     @ConfigProperty(name = EMAILS_ONLY_MODE, defaultValue = "false")
     boolean emailsOnlyModeEnabled;
-
-    @ConfigProperty(name = EVENT_CONSUMER_CORE_THREAD_POOL_SIZE, defaultValue = "10")
-    int eventConsumerCoreThreadPoolSize;
-
-    @ConfigProperty(name = EVENT_CONSUMER_MAX_THREAD_POOL_SIZE, defaultValue = "10")
-    int eventConsumerMaxThreadPoolSize;
-
-    @ConfigProperty(name = EVENT_CONSUMER_KEEP_ALIVE_TIME_SECONDS, defaultValue = "60")
-    long eventConsumerKeepAliveTimeSeconds;
-
-    @ConfigProperty(name = EVENT_CONSUMER_QUEUE_CAPACITY, defaultValue = "1")
-    int eventConsumerQueueCapacity;
 
     // Only used in special environments.
     @ConfigProperty(name = SECURED_EMAIL_TEMPLATES, defaultValue = "false")
@@ -160,7 +143,6 @@ public class EngineConfig {
 
     @PostConstruct
     void postConstruct() {
-        asyncEventProcessingToggle = toggleRegistry.register("async-event-processing", true);
         drawerToggle = toggleRegistry.register("drawer", true);
         exportServiceHccClusterToggle = toggleRegistry.register("export-service-hcc-cluster", true);
         kafkaConsumedTotalCheckerToggle = toggleRegistry.register("kafka-consumed-total-checker", true);
@@ -181,10 +163,6 @@ public class EngineConfig {
         config.put(drawerToggle, isDrawerEnabled(null));
         config.put(exportServiceHccClusterToggle, isExportServiceHccClusterEnabled(null));
         config.put(EMAILS_ONLY_MODE, isEmailsOnlyModeEnabled());
-        config.put(EVENT_CONSUMER_CORE_THREAD_POOL_SIZE, eventConsumerCoreThreadPoolSize);
-        config.put(EVENT_CONSUMER_MAX_THREAD_POOL_SIZE, eventConsumerMaxThreadPoolSize);
-        config.put(EVENT_CONSUMER_KEEP_ALIVE_TIME_SECONDS, eventConsumerKeepAliveTimeSeconds);
-        config.put(EVENT_CONSUMER_QUEUE_CAPACITY, eventConsumerQueueCapacity);
         config.put(kafkaConsumedTotalCheckerToggle, isKafkaConsumedTotalCheckerEnabled());
         config.put(KAFKA_TOCAMEL_MAXIMUM_REQUEST_SIZE, getKafkaToCamelMaximumRequestSize());
         config.put(SECURED_EMAIL_TEMPLATES, isSecuredEmailTemplatesEnabled());
@@ -197,7 +175,6 @@ public class EngineConfig {
         config.put(NOTIFICATIONS_INGRESSREPLAY_START_TIME, replayStartTime);
         config.put(NOTIFICATIONS_INGRESSREPLAY_END_TIME, replayEndTime);
         config.put(toggleKafkaOutgoingHighVolumeTopic, isOutgoingKafkaHighVolumeTopicEnabled());
-        config.put(asyncEventProcessingToggle, isAsyncEventProcessing());
         config.put(toggleIncludeSeverityToFilterRecipients, isIncludeSeverityToFilterRecipientsEnabled("", null));
         config.put(toggleSkipProcessingMessagesOnReplayService, isSkipMessageProcessing());
         config.put(valkeyEventDeduplicatorToggle, isValkeyEventDeduplicatorEnabled());
@@ -208,10 +185,6 @@ public class EngineConfig {
         config.forEach((key, value) -> {
             Log.infof("%s=%s", key, value);
         });
-    }
-
-    public boolean isAsyncEventProcessing() {
-        return unleash.isEnabled(asyncEventProcessingToggle, false);
     }
 
     public boolean isDefaultTemplateEnabled() {
@@ -225,22 +198,6 @@ public class EngineConfig {
 
     public boolean isEmailsOnlyModeEnabled() {
         return emailsOnlyModeEnabled;
-    }
-
-    public int getEventConsumerCoreThreadPoolSize() {
-        return eventConsumerCoreThreadPoolSize;
-    }
-
-    public int getEventConsumerMaxThreadPoolSize() {
-        return eventConsumerMaxThreadPoolSize;
-    }
-
-    public long getEventConsumerKeepAliveTimeSeconds() {
-        return eventConsumerKeepAliveTimeSeconds;
-    }
-
-    public int getEventConsumerQueueCapacity() {
-        return eventConsumerQueueCapacity;
     }
 
     public boolean isKafkaConsumedTotalCheckerEnabled() {
