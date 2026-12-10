@@ -12,7 +12,7 @@
 
 - Prefix all custom properties with `notifications.` (e.g., `notifications.kessel.enabled`, `notifications.unleash.enabled`).
 - For connector-specific properties, use `notifications.connector.` prefix (e.g., `notifications.connector.kafka.incoming.topic`, `notifications.connector.name`).
-- Use dot-separated kebab-case: `notifications.event-consumer.core-thread-pool-size`, not camelCase or underscores.
+- Use dot-separated kebab-case: `notifications.use-default-template`, not camelCase or underscores.
 
 ## Startup Logging
 
