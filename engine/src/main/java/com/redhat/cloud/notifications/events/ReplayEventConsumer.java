@@ -12,6 +12,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
 import org.eclipse.microprofile.reactive.messaging.Message;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -63,7 +64,16 @@ public class ReplayEventConsumer {
                 Log.tracef("Consuming replay event from ingress, timestamp: %s", formatter.format(kafkaTimestamp));
                 if (kafkaTimestamp.isAfter(replayStartTime) && kafkaTimestamp.isBefore(replayEndTime)) {
                     Log.trace("Replaying event");
-                    eventConsumer.process(message);
+                    try {
+                        eventConsumer.process(message);
+                    } catch (Exception e) {
+                        /*
+                         * The replay channel has no dead letter queue, so a failure must not nack the
+                         * message (that would block the partition). Replay is best-effort: the failure
+                         * is logged and the message is acked below.
+                         */
+                        Log.errorf(e, "Failed to replay event");
+                    }
                     replayedMessageCounter.increment();
                 }
             }
@@ -76,18 +86,22 @@ public class ReplayEventConsumer {
     public CompletionStage<Void> consumeDeadLetterQueue(Message<String> rejected) {
         IncomingKafkaRecordMetadata<String, String> metadata = rejected.getMetadata(IncomingKafkaRecordMetadata.class)
             .orElseThrow(() -> new IllegalArgumentException("Expected a message coming from Kafka"));
-        String reason = new String(metadata.getHeaders().lastHeader("dead-letter-reason").value());
-        Log.infof("The message '%s' has been rejected and sent to the DLQ. The reason is: '%s'.", rejected.getPayload(), reason);
+        var reasonHeader = metadata.getHeaders().lastHeader("dead-letter-reason");
+        String reason = reasonHeader != null && reasonHeader.value() != null ? new String(reasonHeader.value(), StandardCharsets.UTF_8) : "unknown";
+        // The payload may contain sensitive data, so it is only logged at DEBUG level.
+        Log.infof("A message with key '%s' (partition %d, offset %d) has been rejected and sent to the DLQ. The reason is: '%s'.",
+            metadata.getKey(), metadata.getPartition(), metadata.getOffset(), reason);
+        Log.debugf("Rejected message payload: %s", rejected.getPayload());
 
         Log.info("Trying to process it one last time");
         try {
             eventConsumer.process(rejected);
         } catch (Exception e) {
-            Log.errorf(e, "Fail process DLQ message");
+            Log.errorf(e, "Failed to process DLQ message");
         }
         replayedMessageCounter.increment();
-        // we always ack messages to avoid pods to be kicked of.
-        // in case of failure, the topic will have to be reprocessed
+        // We always ack messages to avoid pods being kicked off the consumer group.
+        // In case of failure, the topic will have to be reprocessed.
         return rejected.ack();
     }
 }

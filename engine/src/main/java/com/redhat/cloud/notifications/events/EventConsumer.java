@@ -205,10 +205,10 @@ public class EventConsumer {
             } catch (NoResultException | IllegalArgumentException e) {
                 /*
                  * A NoResultException was thrown because no EventType was found. The message is therefore
-                 * considered rejected.
+                 * considered rejected and must not be routed to the dead letter queue.
                  */
                 rejectedCounter.increment();
-                throw new NoResultException(String.format(EVENT_TYPE_NOT_FOUND_MSG, eventWrapperToProcess.getKey()));
+                throw new RejectedMessageException(String.format(EVENT_TYPE_NOT_FOUND_MSG, eventWrapperToProcess.getKey()), e);
             }
             /*
              * Step 4
@@ -256,19 +256,27 @@ public class EventConsumer {
                     throw e;
                 }
             }
-        } catch (Exception e) {
+        } catch (RejectedMessageException e) {
             /*
-             * An exception was thrown at some point during the Kafka message processing,
-             * it is logged and added to the exception counter metric. Any deduplication
-             * events added in Valkey will be rolled back.
+             * The message was rejected because it can never be processed successfully (unparseable payload or
+             * unknown event type). It is logged, added to the exception counter metric and any deduplication
+             * events added in Valkey are rolled back. The exception is NOT rethrown: the message will be acked
+             * and must not be routed to the dead letter queue, as reprocessing it would always fail the same way.
              */
             processingExceptionCounter.increment();
-            Log.infof(e, "Could not process the payload: %s", payload);
-            if (event != null && engineConfig.isInMemoryDbEnabled() && engineConfig.isValkeyEventDeduplicatorEnabled()) {
-                Event finalEvent = event;
-                Optional<String> dedupKey = eventDeduplicator.getEventDeduplicationConfig(event).getDeduplicationKey(event);
-                dedupKey.ifPresent(key -> valkeyService.removeEventFromDeduplication(finalEvent.getEventType().getId(), key));
-            }
+            Log.infof(e, "The message was rejected and will not be sent to the DLQ: %s", payload);
+            rollbackDeduplication(event);
+        } catch (Exception e) {
+            /*
+             * An unexpected, potentially transient exception was thrown during the Kafka message processing. It is
+             * logged, added to the exception counter metric and any deduplication events added in Valkey are rolled
+             * back. The exception is then rethrown so that the ingress consumer nacks the message and SmallRye
+             * routes it to the dead letter queue.
+             */
+            processingExceptionCounter.increment();
+            Log.infof(e, "Could not process the payload, the message will be sent to the DLQ: %s", payload);
+            rollbackDeduplication(event);
+            throw e instanceof RuntimeException re ? re : new RuntimeException(e);
         } finally {
             consumedTimer.stop(registry.timer(
                     CONSUMED_TIMER_NAME,
@@ -277,6 +285,13 @@ public class EventConsumer {
                     TAG_KEY_EVENT_TYPE, tags.getOrDefault(TAG_KEY_EVENT_TYPE, ""),
                     TAG_KEY_EVENT_TYPE_FQN, tags.getOrDefault(TAG_KEY_EVENT_TYPE_FQN, "")
             ));
+        }
+    }
+
+    private void rollbackDeduplication(Event event) {
+        if (event != null && engineConfig.isInMemoryDbEnabled() && engineConfig.isValkeyEventDeduplicatorEnabled()) {
+            Optional<String> dedupKey = eventDeduplicator.getEventDeduplicationConfig(event).getDeduplicationKey(event);
+            dedupKey.ifPresent(key -> valkeyService.removeEventFromDeduplication(event.getEventType().getId(), key));
         }
     }
 
@@ -307,12 +322,12 @@ public class EventConsumer {
             } catch (ConsoleCloudEventParsingException cloudEventParseException) {
                 /*
                  * An exception (most likely UncheckedIOException) was thrown during the payload parsing. The message
-                 * is therefore considered rejected.
+                 * is therefore considered rejected and must not be routed to the dead letter queue.
                  */
                 rejectedCounter.increment();
 
                 actionParseException.addSuppressed(cloudEventParseException);
-                throw actionParseException;
+                throw new RejectedMessageException("The payload could not be parsed as an Action nor a CloudEvent", actionParseException);
             }
         }
     }

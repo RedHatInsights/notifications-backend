@@ -73,8 +73,7 @@ public class EventConsumerDlqTest {
             }
             // Second call (from DLQ consumer) - succeed
             Log.debugf("Processing succeeded (from DLQ)");
-            throw new RuntimeException("Simulated processing failure for DLQ test");
-            //return null;
+            return null;
         }).when(eventConsumer).process(any());
     }
 
