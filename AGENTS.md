@@ -141,9 +141,9 @@ Events flow through a multi-module pipeline from ingestion in `engine` to recipi
    - **Critical Invariant**: Only org-scoped recipients should be included in digest aggregation. Recipients requiring external resolution (such as internal IT users resolved via IT lookups) must be excluded from aggregation payloads (e.g., via `ActionRecipientSettings`). Including them causes pointless external lookups on every aggregation cycle for recipients who never receive digests.
 
 4. **Recipient Resolution (`recipients-resolver`)**:
-   - `RecipientsResolver` resolves target recipients across several sources: org users (via RBAC / Kessel), internal users (via external IT service), and direct emails.
+   - `RecipientsResolver` resolves target recipients: org users (via RBAC / Kessel) and internal users (via external IT service). Direct emails bypass resolution and are handled directly in connectors.
    - **Failure Isolation**: Auxiliary lookups to external services (like the IT service) can time out or throw exceptions. An unhandled failure in an auxiliary resolution path must not abort the entire request and kill notifications for valid org users. Fallback and failure isolation behavior across resolution paths must be designed explicitly.
-   - **Internal-Only Guard & Whole-Org Fallback**: In `RecipientsResolver`, an empty user list normally falls back to notifying the entire org. Recipient blocks targeting only internal or direct recipients (no org users or groups specified) must never trigger this whole-org fallback. Ensure internal-only guards (such as `isInternalOnlyRequest`) check all non-org fields (both internal usernames and internal emails) to prevent inadvertently broadcasting messages meant for specific individuals to an entire organization.
+   - **Internal-Only Guard & Whole-Org Fallback**: In `RecipientsResolver`, an empty user list normally falls back to notifying the entire org. Recipient blocks targeting only internal recipients (no org users or groups specified) must never trigger this whole-org fallback. The internal-only guard (`isInternalOnlyRequest`) checks `internalUsernames` (not emails) because internal emails do not flow through `RecipientsResolver` — they are carried in the recipient settings payload directly to the email connector, where internal-email-only blocks are filtered before calling the resolver (`isInternalEmailOnlyBlock`). Both guards prevent inadvertently broadcasting messages meant for specific individuals to an entire organization.
 
 5. **Connector Delivery (`connector-email` / other connectors)**:
    - Connectors (e.g. `connector-email`) receive CloudEvents from `engine` and perform final delivery (e.g., sending emails via BOP).
@@ -155,7 +155,7 @@ Events flow through a multi-module pipeline from ingestion in `engine` to recipi
    - **Filtering**: Does the subscription gate in `engine` (`EmailProcessor`/`DrawerProcessor`) account for the new field, or will it silently drop blocks when no org user has subscribed?
    - **Aggregation**: Is the recipient excluded from daily/weekly digest aggregation (`EmailAggregator`) if it is not an org-scoped subscriber?
    - **Resolution**: Can an external service failure or timeout during lookup block other recipients?
-   - **Fallbacks**: Does a block targeting only this recipient type guard against falling through to whole-org notification fallbacks in `RecipientsResolver`?
+   - **Fallbacks**: Does a block targeting only this recipient type guard against falling through to whole-org notification fallbacks in `RecipientsResolver` (e.g., via `isInternalOnlyRequest` in `RecipientsResolver` for internal usernames, or by filtering internal-email-only blocks before resolution in the connector)?
    - **Delivery**: Are email addresses trimmed and converted to lower case before deduplication in the connector?
 
 ## Detailed Guidelines
