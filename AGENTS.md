@@ -144,7 +144,7 @@ For domain-specific conventions, refer to these guideline documents:
 - **GitHub Actions**: `build.yml` runs `./mvnw clean verify` on every push/PR. It also builds the admin-console when `admin-console/` files change and uploads OpenAPI spec artifacts.
 - **Tekton/Konflux**: `.tekton/` contains per-module PipelineRun definitions for pull-request and push events against `master`. These build container images using the Dockerfiles in `docker/`.
 - **Renovate (MintMaker)**: Configured via `renovate.jsonc` for Maven, npm, GitHub Actions, Dockerfile and Tekton pipeline reference updates, with automerge for low-risk updates.
-- **FullSend Infrastructure**: The `.github/workflows/fullsend*.yml` files and `.github/scripts/fullsend-release-watch/` are managed by the fullsend release-watch process. GitHub Actions used exclusively in these workflows (e.g., `actions/create-github-app-token`, `sigstore/cosign-installer`) are fullsend infrastructure dependencies — do not add them to the Renovate automerge whitelist in `renovate.jsonc` or propose changes to their management. Their updates are handled upstream through the fullsend release-watch pipeline.
+- **FullSend Infrastructure**: The `.github/workflows/fullsend*` files (`.yml` and `.yaml`) are managed upstream by FullSend. GitHub Actions and dependencies used exclusively in these workflows (e.g., `fullsend-ai/fullsend`) are fullsend infrastructure dependencies — do not add them to the Renovate automerge whitelist in `renovate.jsonc` or propose changes to their management. Their updates are handled upstream.
 - **CodeQL**: Security scanning runs via `.github/workflows/codeql-analysis.yml`.
 
 ## Template Internationalization (i18n)
