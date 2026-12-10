@@ -33,8 +33,10 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.redhat.cloud.notifications.connector.email.CloudEventHistoryBuilder.TOTAL_RECIPIENTS_KEY;
 import static com.redhat.cloud.notifications.connector.v2.metrics.ConnectorMetrics.INTEGRATION_TIME_TIMER_NAME;
@@ -323,6 +325,55 @@ class EmailConnectorIntegrationTest extends BaseConnectorIntegrationTest {
         listCaptor.getAllValues().forEach(receivedEmails::addAll);
         // The internal email is dropped because the feature is off; the regular direct email remains.
         assertEquals(Set.of("regular-external@partner.com"), receivedEmails);
+        assertEquals(1, data.getJsonObject("details").getInteger(TOTAL_RECIPIENTS_KEY));
+    }
+
+    @Test
+    void testInternalEmailOnlyBlockIsNotForwardedToResolver() throws Exception {
+        // A block that targets internal users by email only (no users, no group, no internal usernames)
+        // must not be sent to the recipients resolver: there its empty users list would fall through the
+        // "empty users = whole org" path and notify the entire org. The internal email itself is still
+        // delivered directly by the connector.
+        doReturn(true).when(emailConnectorConfig).isFetchInternalUsersEnabled(anyString());
+        emailConnectorConfig.setEmailsInternalOnlyEnabled(false);
+        setupMocks(200, "[]", 200, 0);
+
+        RecipientSettings recipientSettings = new RecipientSettings(false, true, null, null,
+            null, null, Set.of("internal@redhat.com"));
+        EmailNotification emailNotification = new EmailNotification(
+            "Not used",
+            "123456",
+            List.of(recipientSettings),
+            new ArrayList<>(),
+            new ArrayList<>(),
+            false,
+            null,
+            buildInstantEmailContext(),
+            false,
+            "INSTANT"
+        );
+        JsonObject payload = JsonObject.mapFrom(emailNotification);
+
+        String cloudEventId = sendCloudEventMessage(payload);
+        JsonObject data = waitForOutgoingMessage(cloudEventId);
+        assertTrue(data.getBoolean("successful"));
+
+        // Regression guard: the internal-email-only block must not appear in any request sent to the
+        // resolver. Before the fix the block was serialized (with its internal_emails) into the resolver
+        // request, where its empty users list would make the resolver notify the whole org.
+        MockServerLifecycleManager.getClient().verify(0,
+            putRequestedFor(urlEqualTo("/internal/notifications/v1/recipients-resolver"))
+                .withRequestBody(containing("internal@redhat.com")));
+
+        // The internal email is still delivered directly by the connector.
+        @SuppressWarnings("unchecked")
+        final ArgumentCaptor<List<String>> listCaptor = ArgumentCaptor.forClass((Class) List.class);
+        verify(bopManager, times(1))
+            .sendToBop(listCaptor.capture(), anyString(), anyString(), anyString());
+
+        Set<String> receivedEmails = new HashSet<>();
+        listCaptor.getAllValues().forEach(receivedEmails::addAll);
+        assertEquals(Set.of("internal@redhat.com"), receivedEmails);
         assertEquals(1, data.getJsonObject("details").getInteger(TOTAL_RECIPIENTS_KEY));
     }
 

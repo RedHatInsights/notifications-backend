@@ -6,6 +6,7 @@ import com.redhat.cloud.notifications.connector.email.engine.InternalEngine;
 import com.redhat.cloud.notifications.connector.email.model.EmailAggregation;
 import com.redhat.cloud.notifications.connector.email.model.EmailNotification;
 import com.redhat.cloud.notifications.connector.email.model.HandledEmailMessageDetails;
+import com.redhat.cloud.notifications.connector.email.model.settings.RecipientSettings;
 import com.redhat.cloud.notifications.connector.email.model.settings.User;
 import com.redhat.cloud.notifications.connector.email.payload.PayloadDetails;
 import com.redhat.cloud.notifications.connector.email.processors.bop.BOPManager;
@@ -315,16 +316,39 @@ public class EmailMessageHandler extends MessageHandler {
     }
 
     private Set<User> resolveRecipientUsers(String orgId, EmailNotification emailNotification) {
+        // Internal users' emails are delivered directly by this connector (see extractInternalEmails),
+        // not resolved by the recipients resolver. A block that targets internal emails but carries no
+        // org-user targeting (no users, no group and no internal usernames) has nothing for the resolver
+        // to resolve; sending it would make it fall through the resolver's "empty users = whole org"
+        // path and notify the entire org. Such blocks are excluded here so only their internal emails
+        // are notified.
+        Set<RecipientSettings> resolverSettings = emailNotification.recipientSettings().stream()
+            .filter(settings -> !isInternalEmailOnlyBlock(settings))
+            .collect(Collectors.toCollection(HashSet::new));
+
         Timer.Sample recipientsResolverResponseTimeMetric = Timer.start(meterRegistry);
         Set<User> recipients = externalRecipientsResolver.recipientUsers(
                 orgId,
-                new HashSet<>(emailNotification.recipientSettings()),
+                resolverSettings,
                 new HashSet<>(emailNotification.subscribers()),
                 new HashSet<>(emailNotification.unsubscribers()),
                 emailNotification.subscribedByDefault(),
                 emailNotification.recipientsAuthorizationCriterion());
         recipientsResolverResponseTimeMetric.stop(recipientsResolverResponseTimer);
         return recipients;
+    }
+
+    /**
+     * A block is "internal-email only" when it targets internal users by email but has nothing the
+     * recipients resolver can resolve: no org users, no group and no internal usernames. Its internal
+     * emails are handled directly by this connector, so it must not be sent to the resolver.
+     */
+    static boolean isInternalEmailOnlyBlock(RecipientSettings settings) {
+        boolean hasInternalEmails = settings.getInternalEmails() != null && !settings.getInternalEmails().isEmpty();
+        boolean hasNoResolverTarget = (settings.getUsers() == null || settings.getUsers().isEmpty())
+            && settings.getGroupUUID() == null
+            && (settings.getInternalUsernames() == null || settings.getInternalUsernames().isEmpty());
+        return hasInternalEmails && hasNoResolverTarget;
     }
 
     private Set<String> filterInternalOnlyEmails(Set<String> emails, String historyId) {

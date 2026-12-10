@@ -6,6 +6,7 @@ import com.redhat.cloud.notifications.db.repositories.SubscriptionRepository;
 import com.redhat.cloud.notifications.events.EventWrapper;
 import com.redhat.cloud.notifications.events.EventWrapperAction;
 import com.redhat.cloud.notifications.ingress.Action;
+import com.redhat.cloud.notifications.ingress.InternalUsers;
 import com.redhat.cloud.notifications.ingress.Recipient;
 import com.redhat.cloud.notifications.models.Application;
 import com.redhat.cloud.notifications.models.Bundle;
@@ -327,6 +328,54 @@ public class EmailProcessorTest {
 
         final Set<RecipientSettings> recipientSettings = emailProcessor.extractAndTransformRecipientSettings(event, endpoints);
         Assertions.assertIterableEquals(recipientSettings, resultRecipientSettings, "the recipient settings set in the email notification do not match the stubbed ones");
+    }
+
+    /**
+     * Mirror of {@link #testIgnoreUserPreferencesEmptySubscribers()} for internal users: a block that
+     * targets internal users (Red Hat employees) must survive the "no subscribers + preferences not
+     * ignored" gate, because internal users are not org members and have no subscriptions. The connector
+     * must therefore still be called even when there are no subscribers and user preferences are honored.
+     */
+    @Test
+    void testInternalRecipientsSurviveEmptySubscribersGate() {
+        Mockito.when(engineConfig.isDefaultTemplateEnabled()).thenReturn(true);
+        Mockito.when(quteTemplateService.isDefaultEmailTemplateEnabled()).thenReturn(true);
+        quteTemplateService.init();
+
+        final Event event = setUpStubEvent();
+
+        // The event targets internal users but does NOT ignore user preferences, and targets no org users.
+        final EventWrapper<Action, EventTypeKeyBundleAppEventTriplet> eventWrapper = (EventWrapper<Action, EventTypeKeyBundleAppEventTriplet>) event.getEventWrapper();
+        final Recipient recipients = eventWrapper.getEvent().getRecipients().get(0);
+        recipients.setIgnoreUserPreferences(false);
+        recipients.setUsers(List.of());
+        recipients.setEmails(List.of());
+        final InternalUsers internalUsers = new InternalUsers();
+        internalUsers.setUsernames(List.of("rh-employee"));
+        recipients.setInternalUsers(internalUsers);
+
+        final List<Endpoint> endpoints = setUpStubEndpoints();
+        for (final Endpoint endpoint : endpoints) {
+            endpoint.getProperties(SystemSubscriptionProperties.class).setIgnorePreferences(false);
+        }
+
+        // No subscribers: without the internal-users carve-out, every recipient block would be dropped.
+        Mockito.when(subscriptionRepository.getSubscribers(event.getOrgId(), event.getEventType().getId(), SubscriptionType.INSTANT, Optional.empty())).thenReturn(List.of());
+
+        final String stubbedSender = "Red Hat Insights noreply@redhat.com";
+        Mockito.when(emailActorsResolver.getEmailSender(any())).thenReturn(stubbedSender);
+
+        // Call the processor under test.
+        emailProcessor.process(event, endpoints);
+
+        // The internal-bearing block survives the gate, so the connector is still called.
+        final ArgumentCaptor<JsonObject> capturedPayload = ArgumentCaptor.forClass(JsonObject.class);
+        Mockito.verify(connectorSender, Mockito.times(1)).send(any(Event.class), any(Endpoint.class), capturedPayload.capture());
+
+        final boolean hasInternalBlock = capturedPayload.getValue().getJsonArray("recipient_settings").stream()
+            .map(JsonObject.class::cast)
+            .anyMatch(rs -> rs.getJsonArray("internal_usernames") != null && !rs.getJsonArray("internal_usernames").isEmpty());
+        Assertions.assertTrue(hasInternalBlock, "the internal-bearing recipient block must be forwarded to the connector");
     }
 
     @Test
