@@ -705,7 +705,6 @@ lightwell_lightwell_submission_received() {
     "org_id": "'"$ORG_ID"'",
     "context": {
         "customer_id": "123456",
-        "submission_id": "sub-42",
         "submission_url": "https://console.redhat.com/lightwell/submissions/sub-42"
     },
     "events": []
