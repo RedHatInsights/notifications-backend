@@ -142,7 +142,7 @@ public class TestLightwellTemplate extends EmailTemplatesRendererHelper {
     public void testSubmissionReceivedEmailTitleUsesCustomerId() {
         // Only TAMs should know which CID maps to which customer, so the email
         // identifies the customer by CID only.
-        Action action = createSubmissionReceivedAction("123456", "sub-42", "https://console.redhat.com/lightwell/submissions/sub-42");
+        Action action = createSubmissionReceivedAction("123456", "https://console.redhat.com/lightwell/submissions/sub-42");
         eventTypeDisplayName = "Submission received";
 
         String result = generateEmailSubject(LIGHTWELL_SUBMISSION_RECEIVED_EVENT_TYPE, action);
@@ -151,7 +151,7 @@ public class TestLightwellTemplate extends EmailTemplatesRendererHelper {
 
     @Test
     public void testSubmissionReceivedEmailBody() {
-        Action action = createSubmissionReceivedAction("123456", "sub-42", "https://console.redhat.com/lightwell/submissions/sub-42");
+        Action action = createSubmissionReceivedAction("123456", "https://console.redhat.com/lightwell/submissions/sub-42");
         eventTypeDisplayName = "Submission received";
         String result = generateEmailBody(LIGHTWELL_SUBMISSION_RECEIVED_EVENT_TYPE, action, false);
 
@@ -169,12 +169,9 @@ public class TestLightwellTemplate extends EmailTemplatesRendererHelper {
         assertFalse(result.contains("Manage email preferences"));
     }
 
-    private static Action createSubmissionReceivedAction(String customerId, String submissionId, String submissionUrl) {
+    private static Action createSubmissionReceivedAction(String customerId, String submissionUrl) {
         Context.ContextBuilder contextBuilder = new Context.ContextBuilder();
         contextBuilder.withAdditionalProperty("customer_id", customerId);
-        if (submissionId != null) {
-            contextBuilder.withAdditionalProperty("submission_id", submissionId);
-        }
         contextBuilder.withAdditionalProperty("submission_url", submissionUrl);
 
         Action action = new Action();
