@@ -119,6 +119,45 @@ Connectors receive CloudEvent payloads with different JSON structures. When addi
 
 Always check the `@JsonProperty` annotations on the model class to determine the correct JSON key. Do not assume all connectors follow the same pattern.
 
+### Notification Event Processing Pipeline
+
+Events flow through a multi-module pipeline from ingestion in `engine` to recipient resolution and connector delivery. When modifying recipient handling or introducing new recipient sources or fields, trace the data flow through all pipeline stages and ensure these invariants are preserved:
+
+1. **Event Ingestion (`engine`)**:
+   - Ingress actions arrive as Kafka CloudEvents and are ingested by `engine`.
+   - Events are routed to endpoint-specific processors (`EmailProcessor`, `DrawerProcessor`, `WebhookTypeProcessor`, etc.).
+
+2. **Subscription Filtering (`engine`)**:
+   - `EmailProcessor` and `DrawerProcessor` check subscription preferences for the organization.
+   - In `EmailProcessor`, recipient blocks may be removed (`recipientSettings.removeIf(...)` logic) when:
+     - The event type is not subscribed by default,
+     - User preferences are not ignored (`ignoreUserPreferences` is false), and
+     - There are no subscribers to the event type.
+   - **Critical Invariant**: This filter must explicitly account for any non-org-user recipient fields (such as internal usernames or internal emails). Blocks targeting internal or direct recipients must not be removed simply because no org user has subscribed, otherwise internal-only or direct recipient blocks are silently dropped.
+   - If all recipient settings are removed, processing stops early and no notification is sent.
+
+3. **Digest Aggregation (`engine`)**:
+   - `EmailAggregator` aggregates events for daily or weekly digest delivery rather than sending instant notifications.
+   - **Critical Invariant**: Only org-scoped recipients should be included in digest aggregation. Recipients requiring external resolution (such as internal IT users resolved via IT lookups) must be excluded from aggregation payloads (e.g., via `ActionRecipientSettings`). Including them causes pointless external lookups on every aggregation cycle for recipients who never receive digests.
+
+4. **Recipient Resolution (`recipients-resolver`)**:
+   - `RecipientsResolver` resolves target recipients across several sources: org users (via RBAC / Kessel), internal users (via external IT service), and direct emails.
+   - **Failure Isolation**: Auxiliary lookups to external services (like the IT service) can time out or throw exceptions. An unhandled failure in an auxiliary resolution path must not abort the entire request and kill notifications for valid org users. Fallback and failure isolation behavior across resolution paths must be designed explicitly.
+   - **Internal-Only Guard & Whole-Org Fallback**: In `RecipientsResolver`, an empty user list normally falls back to notifying the entire org. Recipient blocks targeting only internal or direct recipients (no org users or groups specified) must never trigger this whole-org fallback. Ensure internal-only guards (such as `isInternalOnlyRequest`) check all non-org fields (both internal usernames and internal emails) to prevent inadvertently broadcasting messages meant for specific individuals to an entire organization.
+
+5. **Connector Delivery (`connector-email` / other connectors)**:
+   - Connectors (e.g. `connector-email`) receive CloudEvents from `engine` and perform final delivery (e.g., sending emails via BOP).
+   - **Email Normalization & Deduplication**: Email addresses originate from multiple sources (resolved org users, internal users, direct emails). All email addresses must be normalized (trimmed and lowercased) before deduplication. If email addresses are not lowercased before deduplication, the same recipient can receive duplicate emails.
+   - Instant notifications partition recipients by locale for localized rendering, ensuring each recipient is sent only one notification across locale groups.
+
+6. **Cross-Cutting Recipient Checklist**:
+   When adding a new recipient source, type, or field, trace its path through **ALL** pipeline stages:
+   - **Filtering**: Does the subscription gate in `engine` (`EmailProcessor`/`DrawerProcessor`) account for the new field, or will it silently drop blocks when no org user has subscribed?
+   - **Aggregation**: Is the recipient excluded from daily/weekly digest aggregation (`EmailAggregator`) if it is not an org-scoped subscriber?
+   - **Resolution**: Can an external service failure or timeout during lookup block other recipients?
+   - **Fallbacks**: Does a block targeting only this recipient type guard against falling through to whole-org notification fallbacks in `RecipientsResolver`?
+   - **Delivery**: Are email addresses trimmed and converted to lower case before deduplication in the connector?
+
 ## Detailed Guidelines
 
 For domain-specific conventions, refer to these guideline documents:
