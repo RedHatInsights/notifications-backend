@@ -9,6 +9,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @ApplicationScoped
@@ -37,16 +38,17 @@ public class WorkspaceRepository {
     WorkspaceUtils workspaceUtils;
 
     /**
-     * Resolves the org's default workspace from RBAC and makes sure the
-     * "workspace" row exists, creating it if necessary. Meant to be called
-     * when an org-scoped entity is created and needs its workspace assigned.
+     * Returns the org's default workspace, creating its row if it does not
+     * exist yet. Callers use this when an org-scoped entity needs its
+     * workspace assigned.
      *
-     * When RBAC cannot be reached, this fails after the configured retries —
-     * there is no fallback on purpose.
+     * An existing record is returned as-is and is authoritative — RBAC is
+     * only queried when no local record exists, and its answer then never
+     * overrides a recorded workspace. If RBAC cannot be reached, this fails
+     * after the configured retries; there is no fallback on purpose.
      *
      * @param orgId the org the workspace belongs to. When null (system
-     *              integrations), the system workspace is returned so that
-     *              system endpoints are assigned to it on creation.
+     *              integrations), the system workspace is returned.
      */
     @Transactional
     public Workspace createOrGetDefaultWorkspace(String orgId) {
@@ -54,8 +56,36 @@ public class WorkspaceRepository {
             return getSystemWorkspace();
         }
 
+        Optional<Workspace> existingWorkspace = findWorkspaceByOrgId(orgId);
+        if (existingWorkspace.isPresent()) {
+            Log.debugf("Workspace found for org %s: id=%s", orgId, existingWorkspace.get().getId());
+            return existingWorkspace.get();
+        }
+
         UUID workspaceId = workspaceUtils.getDefaultWorkspaceId(orgId);
         return createOrGetWorkspace(workspaceId, orgId);
+    }
+
+    /**
+     * Finds the workspace recorded for the given org, if any.
+     *
+     * @param orgId the org. Must not be null.
+     * @return the oldest workspace record for the org, or empty if none exists.
+     */
+    public Optional<Workspace> findWorkspaceByOrgId(String orgId) {
+        if (orgId == null) {
+            throw new IllegalArgumentException(
+                "orgId must not be null. Use getSystemWorkspace() for the system workspace."
+            );
+        }
+
+        List<Workspace> workspaces = entityManager.createQuery(
+            "SELECT w FROM Workspace w WHERE w.orgId = :orgId ORDER BY w.created", Workspace.class)
+            .setParameter("orgId", orgId)
+            .setMaxResults(1)
+            .getResultList();
+
+        return workspaces.isEmpty() ? Optional.empty() : Optional.of(workspaces.get(0));
     }
 
     /**

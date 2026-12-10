@@ -117,6 +117,23 @@ public class WorkspaceRepositoryTest extends DbIsolatedTest {
     }
 
     @Test
+    void testGetOrCreateDefaultWorkspace_PrefersExistingRecordOverRbacLookup() {
+        String orgId = "test-org-existing-record-preferred";
+        // Not the UUID the disabled-in-tests RBAC lookup would return, so the
+        // assertions prove the existing record was used.
+        UUID existingWorkspaceId = UUID.randomUUID();
+
+        workspaceRepository.createOrGetWorkspace(existingWorkspaceId, orgId);
+
+        Workspace workspace = workspaceRepository.createOrGetDefaultWorkspace(orgId);
+
+        assertEquals(existingWorkspaceId, workspace.getId(),
+            "An existing workspace record must be reused instead of calling RBAC again");
+        assertEquals(1, countWorkspacesByOrgId(orgId),
+            "No second workspace row must be created when one already exists");
+    }
+
+    @Test
     void testGetOrCreateDefaultWorkspace_NullOrgIdReturnsSystemWorkspace() {
         Workspace workspace = workspaceRepository.createOrGetDefaultWorkspace(null);
 
@@ -410,6 +427,14 @@ public class WorkspaceRepositoryTest extends DbIsolatedTest {
     }
 
     // Helper methods
+
+    @Transactional
+    long countWorkspacesByOrgId(String orgId) {
+        return em.createQuery(
+            "SELECT COUNT(w) FROM Workspace w WHERE w.orgId = :orgId", Long.class)
+            .setParameter("orgId", orgId)
+            .getSingleResult();
+    }
 
     @Transactional
     void createEndpoint(String orgId, String name, Workspace workspace) {
