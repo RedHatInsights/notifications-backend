@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "tmsConfig": ".github/i18n/phrase-tms-integrations.json",
+  "checks": [
+    {
+      "source": {
+        "path": "common-template/src/main/resources/messages/integrations.properties",
+        "adapter": "java-properties",
+        "locale": "en"
+      },
+      "targets": [
+        {
+          "path": "common-template/src/main/resources/messages/integrations_fr.properties",
+          "adapter": "java-properties",
+          "locale": "fr"
+        }
+      ]
+    }
+  ]
+}
