@@ -5,12 +5,14 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.logging.Log;
 import io.smallrye.reactive.messaging.annotations.Blocking;
+import io.smallrye.reactive.messaging.kafka.api.IncomingKafkaRecordMetadata;
 import io.smallrye.reactive.messaging.kafka.api.KafkaMessageMetadata;
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.reactive.messaging.Incoming;
 import org.eclipse.microprofile.reactive.messaging.Message;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -21,6 +23,7 @@ import java.util.concurrent.CompletionStage;
 public class ReplayEventConsumer {
 
     public static final String INGRESS_REPLAY_CHANNEL = "ingressreplay";
+    public static final String INGRESS_DEAD_LETTER_QUEUE_CHANNEL = "ingress-dlq";
     public static final String REPLAYED_MESSAGE_COUNTER_NAME = "input.processing.replayed";
 
     @Inject
@@ -48,8 +51,7 @@ public class ReplayEventConsumer {
 
     @Incoming(INGRESS_REPLAY_CHANNEL)
     @Blocking
-    public CompletionStage<Void> consume(Message<String> message) {
-
+    public CompletionStage<Void> consumeIngressReplay(Message<String> message) {
         Log.trace("Consuming replay event from ingress");
         if (config.isSkipMessageProcessing()) {
             return message.ack();
@@ -62,11 +64,44 @@ public class ReplayEventConsumer {
                 Log.tracef("Consuming replay event from ingress, timestamp: %s", formatter.format(kafkaTimestamp));
                 if (kafkaTimestamp.isAfter(replayStartTime) && kafkaTimestamp.isBefore(replayEndTime)) {
                     Log.trace("Replaying event");
-                    eventConsumer.process(message);
+                    try {
+                        eventConsumer.process(message);
+                    } catch (Exception e) {
+                        /*
+                         * The replay channel has no dead letter queue, so a failure must not nack the
+                         * message (that would block the partition). Replay is best-effort: the failure
+                         * is logged and the message is acked below.
+                         */
+                        Log.errorf(e, "Failed to replay event");
+                    }
                     replayedMessageCounter.increment();
                 }
             }
         }
         return message.ack();
+    }
+
+    @Incoming(INGRESS_DEAD_LETTER_QUEUE_CHANNEL)
+    @Blocking
+    public CompletionStage<Void> consumeDeadLetterQueue(Message<String> rejected) {
+        IncomingKafkaRecordMetadata<String, String> metadata = rejected.getMetadata(IncomingKafkaRecordMetadata.class)
+            .orElseThrow(() -> new IllegalArgumentException("Expected a message coming from Kafka"));
+        var reasonHeader = metadata.getHeaders().lastHeader("dead-letter-reason");
+        String reason = reasonHeader != null && reasonHeader.value() != null ? new String(reasonHeader.value(), StandardCharsets.UTF_8) : "unknown";
+        // The payload may contain sensitive data, so it is only logged at DEBUG level.
+        Log.infof("A message with key '%s' (partition %d, offset %d) has been rejected and sent to the DLQ. The reason is: '%s'.",
+            metadata.getKey(), metadata.getPartition(), metadata.getOffset(), reason);
+        Log.debugf("Rejected message payload: %s", rejected.getPayload());
+
+        Log.info("Trying to process it one last time");
+        try {
+            eventConsumer.process(rejected);
+        } catch (Exception e) {
+            Log.errorf(e, "Failed to process DLQ message");
+        }
+        replayedMessageCounter.increment();
+        // We always ack messages to avoid pods being kicked off the consumer group.
+        // In case of failure, the topic will have to be reprocessed.
+        return rejected.ack();
     }
 }
