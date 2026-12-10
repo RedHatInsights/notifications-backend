@@ -119,6 +119,22 @@ Connectors receive CloudEvent payloads with different JSON structures. When addi
 
 Always check the `@JsonProperty` annotations on the model class to determine the correct JSON key. Do not assume all connectors follow the same pattern.
 
+### Admin-Console (Yarn / Node.js)
+
+The `admin-console/src/main/webapp/` directory is a Yarn 4 (Berry) project using corepack.
+
+- **Never manually edit `yarn.lock`.** It is a generated file. After modifying `package.json` (dependencies, resolutions, etc.), regenerate it:
+  ```sh
+  cd admin-console/src/main/webapp
+  corepack yarn install
+  ```
+- CI runs `corepack yarn install --immutable`, which rejects lockfile modifications not produced by `yarn install`. Manual edits will fail.
+- After any change to `admin-console/` files, verify the build:
+  ```sh
+  ./mvnw clean verify -Padmin-console -pl :checkstyle,:notifications-admin-console --no-transfer-progress
+  ```
+- The `resolutions` field in `package.json` overrides transitive dependency versions. When bumping a resolution, run `yarn install` to let Yarn resolve the correct version and compute checksums.
+
 ## Detailed Guidelines
 
 For domain-specific conventions, refer to these guideline documents:
