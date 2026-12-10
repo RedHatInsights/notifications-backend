@@ -56,9 +56,6 @@ public class EventConsumerDlqTest {
         // save metric value
         micrometerAssertionHelper.saveCounterValuesBeforeTest(REPLAYED_MESSAGE_COUNTER_NAME);
 
-        // Disable async processing to ensure exception propagates properly
-        when(config.isAsyncEventProcessing()).thenReturn(false);
-
         // Track how many times endpointProcessor.process is called
         processCallCount = new AtomicInteger(0);
 
