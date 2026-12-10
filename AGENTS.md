@@ -128,7 +128,7 @@ The `admin-console/src/main/webapp/` directory is a Yarn 4 (Berry) project using
   cd admin-console/src/main/webapp
   corepack yarn install
   ```
-- CI runs `corepack yarn install --immutable`, which rejects lockfile modifications not produced by `yarn install`. Manual edits will fail.
+- CI runs `corepack yarn install`, which Yarn Berry treats as an immutable install when the `CI` environment variable is set (as in GitHub Actions). Manual edits will fail.
 - After any change to `admin-console/` files, verify the build:
   ```sh
   ./mvnw clean verify -Padmin-console -pl :checkstyle,:notifications-admin-console --no-transfer-progress
