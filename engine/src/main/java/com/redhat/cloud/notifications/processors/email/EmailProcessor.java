@@ -114,7 +114,8 @@ public class EmailProcessor extends SystemEndpointTypeProcessor {
          * - there are no subscribers to the event type
          * Then, there's no need to further process the recipient settings because no email will be sent from them.
          */
-        recipientSettings.removeIf(settings -> !event.getEventType().isSubscribedByDefault() && !settings.isIgnoreUserPreferences() && subscribers.isEmpty());
+        recipientSettings.removeIf(settings -> !event.getEventType().isSubscribedByDefault() && !settings.isIgnoreUserPreferences() && subscribers.isEmpty()
+            && !hasInternalRecipients(settings));
 
         // If we removed all recipient settings, it means no email will be sent from the event and we can exit this method.
         if (recipientSettings.isEmpty()) {
@@ -153,6 +154,17 @@ public class EmailProcessor extends SystemEndpointTypeProcessor {
         final Endpoint endpoint = endpoints.getFirst();
 
         connectorSender.send(event, endpoint, payload);
+    }
+
+    /**
+     * A recipient block that targets internal users (Red Hat employees) by internal username or
+     * internal email must be delivered regardless of whether any org user subscribed: internal users
+     * are not org members and have no subscriptions. Such blocks are therefore kept even when the
+     * subscription gate above would otherwise drop them for having no subscribers.
+     */
+    private static boolean hasInternalRecipients(RecipientSettings settings) {
+        return (settings.getInternalUsernames() != null && !settings.getInternalUsernames().isEmpty())
+            || (settings.getInternalEmails() != null && !settings.getInternalEmails().isEmpty());
     }
 
     protected Map<String, Object> convertEventAsDataMap(Event event, PendoMessageType pendoMessageType, boolean ignoreUserPreferences) {

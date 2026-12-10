@@ -6,6 +6,7 @@ import com.redhat.cloud.notifications.connector.email.engine.InternalEngine;
 import com.redhat.cloud.notifications.connector.email.model.EmailAggregation;
 import com.redhat.cloud.notifications.connector.email.model.EmailNotification;
 import com.redhat.cloud.notifications.connector.email.model.HandledEmailMessageDetails;
+import com.redhat.cloud.notifications.connector.email.model.settings.RecipientSettings;
 import com.redhat.cloud.notifications.connector.email.model.settings.User;
 import com.redhat.cloud.notifications.connector.email.payload.PayloadDetails;
 import com.redhat.cloud.notifications.connector.email.processors.bop.BOPManager;
@@ -43,6 +44,7 @@ import static java.util.stream.Collectors.toSet;
 @ApplicationScoped
 public class EmailMessageHandler extends MessageHandler {
 
+    static final String REDHAT_EMAIL_DOMAIN = "@redhat.com";
     static final String BOP_RESPONSE_TIME_METRIC = "email.bop.response.time";
     static final String RECIPIENTS_RESOLVER_RESPONSE_TIME_METRIC = "email.recipients_resolver.response.time";
     static final String SUBSCRIPTION_TYPE_DAILY = "DAILY";
@@ -100,6 +102,12 @@ public class EmailMessageHandler extends MessageHandler {
 
         // Direct emails provided in the recipient settings (no associated user, hence no locale).
         final Set<String> directEmails = filterInternalOnlyEmails(extractDirectEmails(emailNotification), incomingCloudEvent.getId());
+        // Internal users' emails (Red Hat employees) are gated by the fetch-internal-users toggle and,
+        // when enabled, are always restricted to @redhat.com regardless of the emails-internal-only
+        // toggle, since that is the defining constraint of internal users.
+        if (emailConnectorConfig.isFetchInternalUsersEnabled(orgId)) {
+            directEmails.addAll(filterRedhatOnlyEmails(extractInternalEmails(emailNotification), incomingCloudEvent.getId()));
+        }
 
         final int totalRecipients;
         if (!emailNotification.isDailyDigest() && emailConnectorConfig.isLocalizedEmailsEnabled(orgId)) {
@@ -144,7 +152,8 @@ public class EmailMessageHandler extends MessageHandler {
 
         // Phase 3: Resolve recipients
         Set<String> recipientsList = resolveRecipientUsers(orgId, emailNotification).stream()
-            .map(User::getEmail).filter(email -> email != null && !email.isBlank()).collect(toSet());
+            .map(User::getEmail).filter(email -> email != null && !email.isBlank())
+            .map(String::toLowerCase).collect(toSet());
         recipientsList.addAll(directEmails);
 
         // Phase 4: Send to BOP
@@ -176,7 +185,12 @@ public class EmailMessageHandler extends MessageHandler {
         // Resolved users carry a known locale, so they take precedence over direct emails.
         for (User user : resolveRecipientUsers(orgId, emailNotification)) {
             String email = user.getEmail();
-            if (email == null || email.isBlank() || !seenEmails.add(email)) {
+            if (email == null || email.isBlank()) {
+                continue;
+            }
+            // Normalize to lower case so dedup against direct/internal emails is case-insensitive.
+            email = email.toLowerCase();
+            if (!seenEmails.add(email)) {
                 continue;
             }
             Locale locale = LocaleUtils.toLocale(user.getLocaleCode());
@@ -284,14 +298,38 @@ public class EmailMessageHandler extends MessageHandler {
         return emailNotification.recipientSettings().stream()
             .filter(settings -> settings.getEmails() != null)
             .flatMap(settings -> settings.getEmails().stream())
-            .collect(toSet());
+            .filter(email -> email != null && !email.isBlank())
+            // Emails are case-insensitive: normalize to lower case so the same address provided in a
+            // different case (here or as a resolved user's email) is deduplicated rather than sent twice.
+            .map(email -> email.trim().toLowerCase())
+            .collect(Collectors.toCollection(HashSet::new));
+    }
+
+    private Set<String> extractInternalEmails(EmailNotification emailNotification) {
+        return emailNotification.recipientSettings().stream()
+            .filter(settings -> settings.getInternalEmails() != null)
+            .flatMap(settings -> settings.getInternalEmails().stream())
+            .filter(email -> email != null && !email.isBlank())
+            // See extractDirectEmails: normalize to lower case for case-insensitive deduplication.
+            .map(email -> email.trim().toLowerCase())
+            .collect(Collectors.toCollection(HashSet::new));
     }
 
     private Set<User> resolveRecipientUsers(String orgId, EmailNotification emailNotification) {
+        // Internal users' emails are delivered directly by this connector (see extractInternalEmails),
+        // not resolved by the recipients resolver. A block that targets internal emails but carries no
+        // org-user targeting (no users, no group and no internal usernames) has nothing for the resolver
+        // to resolve; sending it would make it fall through the resolver's "empty users = whole org"
+        // path and notify the entire org. Such blocks are excluded here so only their internal emails
+        // are notified.
+        Set<RecipientSettings> resolverSettings = emailNotification.recipientSettings().stream()
+            .filter(settings -> !isInternalEmailOnlyBlock(settings))
+            .collect(Collectors.toCollection(HashSet::new));
+
         Timer.Sample recipientsResolverResponseTimeMetric = Timer.start(meterRegistry);
         Set<User> recipients = externalRecipientsResolver.recipientUsers(
                 orgId,
-                new HashSet<>(emailNotification.recipientSettings()),
+                resolverSettings,
                 new HashSet<>(emailNotification.subscribers()),
                 new HashSet<>(emailNotification.unsubscribers()),
                 emailNotification.subscribedByDefault(),
@@ -300,16 +338,39 @@ public class EmailMessageHandler extends MessageHandler {
         return recipients;
     }
 
+    /**
+     * A block is "internal-email only" when it targets internal users by email but has nothing the
+     * recipients resolver can resolve: no org users, no group and no internal usernames. Its internal
+     * emails are handled directly by this connector, so it must not be sent to the resolver.
+     */
+    static boolean isInternalEmailOnlyBlock(RecipientSettings settings) {
+        boolean hasInternalEmails = settings.getInternalEmails() != null && !settings.getInternalEmails().isEmpty();
+        boolean hasNoResolverTarget = (settings.getUsers() == null || settings.getUsers().isEmpty())
+            && settings.getGroupUUID() == null
+            && (settings.getInternalUsernames() == null || settings.getInternalUsernames().isEmpty());
+        return hasInternalEmails && hasNoResolverTarget;
+    }
+
     private Set<String> filterInternalOnlyEmails(Set<String> emails, String historyId) {
         if (emailConnectorConfig.isEmailsInternalOnlyEnabled()) {
-            Set<String> forbiddenEmail = emails.stream()
-                .filter(email -> !email.trim().toLowerCase().endsWith("@redhat.com"))
-                .collect(Collectors.toSet());
-            if (!forbiddenEmail.isEmpty()) {
-                Log.warnf(" %s emails are forbidden for message historyId: %s ", forbiddenEmail, historyId);
-            }
-            emails.removeAll(forbiddenEmail);
+            return filterRedhatOnlyEmails(emails, historyId);
         }
+        return emails;
+    }
+
+    /**
+     * Removes any email address that is not under the {@value #REDHAT_EMAIL_DOMAIN} domain. Unlike
+     * {@link #filterInternalOnlyEmails}, this always filters, regardless of the emails-internal-only
+     * toggle, and is used for internal users' emails whose @redhat.com restriction is intrinsic.
+     */
+    private Set<String> filterRedhatOnlyEmails(Set<String> emails, String historyId) {
+        Set<String> forbiddenEmail = emails.stream()
+            .filter(email -> email == null || !email.trim().toLowerCase().endsWith(REDHAT_EMAIL_DOMAIN))
+            .collect(Collectors.toSet());
+        if (!forbiddenEmail.isEmpty()) {
+            Log.warnf(" %s emails are forbidden for message historyId: %s ", forbiddenEmail, historyId);
+        }
+        emails.removeAll(forbiddenEmail);
         return emails;
     }
 

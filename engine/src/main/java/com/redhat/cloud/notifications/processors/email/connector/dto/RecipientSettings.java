@@ -19,16 +19,25 @@ public class RecipientSettings {
     private UUID groupUUID;
     private Set<String> users;
     private Set<String> emails;
+    private Set<String> internalUsernames;
+    private Set<String> internalEmails;
 
     public RecipientSettings() {
     }
 
     public RecipientSettings(final boolean adminsOnly, final boolean ignoreUserPreferences, final UUID groupUUID, final Set<String> users, final Set<String> emails) {
+        this(adminsOnly, ignoreUserPreferences, groupUUID, users, emails, null, null);
+    }
+
+    public RecipientSettings(final boolean adminsOnly, final boolean ignoreUserPreferences, final UUID groupUUID, final Set<String> users, final Set<String> emails,
+                             final Set<String> internalUsernames, final Set<String> internalEmails) {
         this.adminsOnly = adminsOnly;
         this.ignoreUserPreferences = ignoreUserPreferences;
         this.groupUUID = groupUUID;
         this.users = users;
         this.emails = emails;
+        this.internalUsernames = internalUsernames;
+        this.internalEmails = internalEmails;
     }
 
     public RecipientSettings(final com.redhat.cloud.notifications.recipients.RecipientSettings recipientSettings) {
@@ -37,6 +46,8 @@ public class RecipientSettings {
         this.groupUUID = recipientSettings.getGroupId();
         this.users = recipientSettings.getUsers();
         this.emails = recipientSettings.getEmails();
+        this.internalUsernames = recipientSettings.getInternalUsernames();
+        this.internalEmails = recipientSettings.getInternalEmails();
     }
 
     public boolean isAdminsOnly() {
@@ -59,6 +70,14 @@ public class RecipientSettings {
         return emails;
     }
 
+    public Set<String> getInternalUsernames() {
+        return internalUsernames;
+    }
+
+    public Set<String> getInternalEmails() {
+        return internalEmails;
+    }
+
     public void setAdminsOnly(boolean adminsOnly) {
         this.adminsOnly = adminsOnly;
     }
@@ -79,6 +98,14 @@ public class RecipientSettings {
         this.emails = emails;
     }
 
+    public void setInternalUsernames(Set<String> internalUsernames) {
+        this.internalUsernames = internalUsernames;
+    }
+
+    public void setInternalEmails(Set<String> internalEmails) {
+        this.internalEmails = internalEmails;
+    }
+
     @Override
     public boolean equals(final Object o) {
         if (this == o) {
@@ -95,11 +122,13 @@ public class RecipientSettings {
             && this.ignoreUserPreferences == that.ignoreUserPreferences
             && Objects.equals(this.groupUUID, that.groupUUID)
             && Objects.equals(this.users, that.users)
-            && Objects.equals(this.emails, that.emails);
+            && Objects.equals(this.emails, that.emails)
+            && Objects.equals(this.internalUsernames, that.internalUsernames)
+            && Objects.equals(this.internalEmails, that.internalEmails);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(adminsOnly, ignoreUserPreferences, groupUUID, users, emails);
+        return Objects.hash(adminsOnly, ignoreUserPreferences, groupUUID, users, emails, internalUsernames, internalEmails);
     }
 }

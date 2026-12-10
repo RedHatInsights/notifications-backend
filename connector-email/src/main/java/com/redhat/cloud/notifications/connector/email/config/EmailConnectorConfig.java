@@ -36,12 +36,14 @@ public class EmailConnectorConfig extends HttpConnectorConfig {
     private String toggleKafkaIncomingHighVolumeTopic;
     private String toggleUseBetaTemplatesEnabled;
     private String toggleLocalizedEmails;
+    private String toggleFetchInternalUsers;
 
     @PostConstruct
     void emailConnectorPostConstruct() {
         toggleKafkaIncomingHighVolumeTopic = toggleRegistry.register("kafka-incoming-high-volume-topic", true);
         toggleUseBetaTemplatesEnabled = toggleRegistry.register("use-beta-templates", true);
         toggleLocalizedEmails = toggleRegistry.register("localized-emails", true);
+        toggleFetchInternalUsers = toggleRegistry.register("fetch-internal-users", true);
     }
 
     @Override
@@ -59,6 +61,7 @@ public class EmailConnectorConfig extends HttpConnectorConfig {
         config.put(toggleKafkaIncomingHighVolumeTopic, isIncomingKafkaHighVolumeTopicEnabled());
         config.put(toggleUseBetaTemplatesEnabled, isUseBetaTemplatesEnabled(null, null, null, null));
         config.put(toggleLocalizedEmails, isLocalizedEmailsEnabled(null));
+        config.put(toggleFetchInternalUsers, isFetchInternalUsersEnabled(null));
         /*
          * /!\ WARNING /!\
          * DO NOT log config values that come from OpenShift secrets.
@@ -119,6 +122,10 @@ public class EmailConnectorConfig extends HttpConnectorConfig {
 
     public boolean isLocalizedEmailsEnabled(final String orgId) {
         return unleash.isEnabled(toggleLocalizedEmails, UnleashContextBuilder.buildUnleashContextWithOrgId(orgId), false);
+    }
+
+    public boolean isFetchInternalUsersEnabled(final String orgId) {
+        return unleash.isEnabled(toggleFetchInternalUsers, UnleashContextBuilder.buildUnleashContextWithOrgId(orgId), false);
     }
 
     /**

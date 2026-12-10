@@ -50,6 +50,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 import java.util.stream.Collectors;
 
 import static java.lang.Boolean.TRUE;
@@ -67,6 +68,12 @@ public class FetchUsersFromExternalServices {
     protected static final String COUNTER_TAG_USER_PROVIDER_IT = "it";
 
     public static final String ORG_ADMIN_PERMISSION = "admin:org:all";
+
+    /**
+     * Internal users (Red Hat employees) are only ever notified at their Red Hat address,
+     * so any resolved user whose primary email is not under this domain is dropped.
+     */
+    public static final String REDHAT_EMAIL_DOMAIN = "@redhat.com";
 
     @Inject
     @RestClient
@@ -205,32 +212,8 @@ public class FetchUsersFromExternalServices {
             return cached.get();
         }
 
-        List<ITUserResponse> usersPaging;
-        List<ITUserResponse> usersTotal = new ArrayList<>();
-
-        int firstResult = 0;
-
-        do {
-            if (firstResult > 0) {
-                Log.infof("Fetching page %d for orgId: %s", (firstResult / recipientsResolverConfig.getMaxResultsPerPage()) + 1, orgId);
-            }
-            ITUserRequest itRequest = new ITUserRequest(orgId, adminsOnly, firstResult, recipientsResolverConfig.getMaxResultsPerPage());
-            final LocalDateTime startTime = LocalDateTime.now();
-            usersPaging = retryOnError(() -> itUserService.getUsers(itRequest));
-            Duration duration = Duration.between(startTime, LocalDateTime.now());
-            if (recipientsResolverConfig.getLogTooLongRequestLimit().compareTo(duration) < 0) {
-                try {
-                    Log.warnf("It service response time was %ds for request %s", duration.toSeconds(), objectMapper.writeValueAsString(itRequest));
-                } catch (JsonProcessingException e) {
-                    Log.error("unable to convert itRequest into Json string");
-                }
-            }
-            usersTotal.addAll(usersPaging);
-
-            firstResult += recipientsResolverConfig.getMaxResultsPerPage();
-
-            this.incrementSuccessesCounterWithTag(COUNTER_TAG_USER_PROVIDER_IT);
-        } while (usersPaging.size() == recipientsResolverConfig.getMaxResultsPerPage());
+        List<ITUserResponse> usersTotal = fetchItUsersPaged(
+            firstResult -> new ITUserRequest(orgId, adminsOnly, firstResult, recipientsResolverConfig.getMaxResultsPerPage()));
 
         List<User> users = transformItUserToUser(usersTotal);
 
@@ -238,6 +221,94 @@ public class FetchUsersFromExternalServices {
         valkeyUserCacheService.cacheUsers(orgId, adminsOnly, users);
 
         return users;
+    }
+
+    /**
+     * Pages through the IT service {@code /v2/findUsers} endpoint, building one request per page via
+     * {@code requestFactory} (which receives the first-result index) and accumulating every returned
+     * {@link ITUserResponse}. Shared by the org-based and the internal-username-based lookups.
+     */
+    private List<ITUserResponse> fetchItUsersPaged(IntFunction<ITUserRequest> requestFactory) {
+        List<ITUserResponse> usersPaging;
+        List<ITUserResponse> usersTotal = new ArrayList<>();
+
+        int firstResult = 0;
+
+        do {
+            if (firstResult > 0) {
+                Log.infof("Fetching IT users page %d", (firstResult / recipientsResolverConfig.getMaxResultsPerPage()) + 1);
+            }
+            usersPaging = callItService(requestFactory.apply(firstResult));
+            usersTotal.addAll(usersPaging);
+
+            firstResult += recipientsResolverConfig.getMaxResultsPerPage();
+        } while (usersPaging.size() == recipientsResolverConfig.getMaxResultsPerPage());
+
+        return usersTotal;
+    }
+
+    /**
+     * Performs a single IT {@code /v2/findUsers} call with retry, slow-request logging and the IT
+     * success metric.
+     */
+    private List<ITUserResponse> callItService(ITUserRequest itRequest) {
+        final LocalDateTime startTime = LocalDateTime.now();
+        List<ITUserResponse> result = retryOnError(() -> itUserService.getUsers(itRequest));
+        Duration duration = Duration.between(startTime, LocalDateTime.now());
+        if (recipientsResolverConfig.getLogTooLongRequestLimit().compareTo(duration) < 0) {
+            try {
+                Log.warnf("It service response time was %ds for request %s", duration.toSeconds(), objectMapper.writeValueAsString(itRequest));
+            } catch (JsonProcessingException e) {
+                Log.error("unable to convert itRequest into Json string");
+            }
+        }
+        this.incrementSuccessesCounterWithTag(COUNTER_TAG_USER_PROVIDER_IT);
+        return result;
+    }
+
+    /**
+     * Resolves internal users (Red Hat employees) by their internal username, with no org_id,
+     * by calling the IT service with a {@code by.userPrincipals} request. The resolved users are
+     * filtered to only keep Red Hat email addresses ({@value #REDHAT_EMAIL_DOMAIN}).
+     *
+     * @param userPrincipals the internal usernames to look up.
+     * @return the resolved internal users that have a Red Hat email address.
+     */
+    @CacheResult(cacheName = "recipients-users-provider-get-internal-users")
+    public List<User> getUsersByUserPrincipals(Set<String> userPrincipals) {
+        if (userPrincipals == null || userPrincipals.isEmpty()) {
+            return List.of();
+        }
+
+        // Split the principals into batches no larger than a page so we never re-send the whole principal
+        // list on each request. Within a batch we still page by firstResultIndex (like the org lookup) so
+        // a principal that maps to more than one IT user is not silently truncated.
+        int pageSize = recipientsResolverConfig.getMaxResultsPerPage();
+        List<String> principals = new ArrayList<>(userPrincipals);
+        List<ITUserResponse> usersTotal = new ArrayList<>();
+        for (int i = 0; i < principals.size(); i += pageSize) {
+            List<String> batch = principals.subList(i, Math.min(i + pageSize, principals.size()));
+            usersTotal.addAll(fetchItUsersPaged(firstResult -> ITUserRequest.forUserPrincipals(batch, firstResult, pageSize)));
+        }
+
+        List<User> users = transformItUserToUser(usersTotal);
+        return filterInternalUsers(users);
+    }
+
+    /**
+     * Keeps only the users that have a Red Hat email address. Any user without an email, or with
+     * a non Red Hat email, is dropped and logged.
+     */
+    private List<User> filterInternalUsers(List<User> users) {
+        List<User> redHatUsers = new ArrayList<>(users.size());
+        for (User user : users) {
+            if (user.getEmail() != null && user.getEmail().trim().toLowerCase().endsWith(REDHAT_EMAIL_DOMAIN)) {
+                redHatUsers.add(user);
+            } else {
+                Log.infof("Skipping internal user %s because it does not have a Red Hat email address", user.getUsername());
+            }
+        }
+        return redHatUsers;
     }
 
     private List<User> fetchUsersWithMbop(String orgId, boolean adminsOnly) {
@@ -296,6 +367,14 @@ public class FetchUsersFromExternalServices {
     List<User> transformItUserToUser(List<ITUserResponse> itUserResponses) {
         List<User> users = new ArrayList<>();
         for (ITUserResponse itUserResponse : itUserResponses) {
+            // The username comes from the first authentication. Without it we cannot identify the user,
+            // so skip the entry rather than letting an empty list crash the whole batch (a userPrincipals
+            // lookup has no org filter and can return entries with no authentication/account relationship).
+            if (itUserResponse.authentications == null || itUserResponse.authentications.isEmpty()) {
+                Log.infof("Skipping IT user account id: %s because it has no authentications", itUserResponse.id);
+                continue;
+            }
+
             User user = new User();
             user.setId(itUserResponse.id);
             user.setUsername(itUserResponse.authentications.get(0).principal);
@@ -304,8 +383,9 @@ public class FetchUsersFromExternalServices {
                 user.setLocaleCode(itUserResponse.personalInformation.localeCode);
             }
 
-            if (itUserResponse.accountRelationships.get(0).emails == null) {
-                Log.infof("Skipping user account id: %s with username: %s because it doesn't have any email addresses", user.getId(), user.getUsername());
+            if (itUserResponse.accountRelationships == null || itUserResponse.accountRelationships.isEmpty()
+                    || itUserResponse.accountRelationships.get(0).emails == null) {
+                Log.infof("No email address found for user account id: %s with username: %s; keeping the user without an email", user.getId(), user.getUsername());
             } else {
                 for (Email email : itUserResponse.accountRelationships.get(0).emails) {
                     if (email != null && email.isPrimary != null && email.isPrimary) {

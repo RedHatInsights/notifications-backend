@@ -3,6 +3,7 @@ package com.redhat.cloud.notifications.connector.email;
 import com.redhat.cloud.notifications.connector.email.engine.InternalEngine;
 import com.redhat.cloud.notifications.connector.email.model.EmailNotification;
 import com.redhat.cloud.notifications.connector.email.model.HandledEmailMessageDetails;
+import com.redhat.cloud.notifications.connector.email.model.settings.RecipientSettings;
 import com.redhat.cloud.notifications.connector.email.payload.PayloadDetails;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -19,6 +20,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -242,6 +244,49 @@ class EmailMessageHandlerTest {
     void testPartitionByZeroThrows() {
         Set<String> input = Set.of("a");
         assertThrows(ArithmeticException.class, () -> EmailMessageHandler.partition(input, 0));
+    }
+
+    // --- isInternalEmailOnlyBlock tests ---
+    // These guard the fix that keeps an internal-email-only block out of the recipients resolver, so
+    // it cannot fall through the resolver's "empty users = whole org" path and notify the entire org.
+
+    @Test
+    void testInternalEmailOnlyBlockIsDetected() {
+        RecipientSettings settings = new RecipientSettings(false, true, null, null, null,
+            null, Set.of("internal@redhat.com"));
+        assertTrue(EmailMessageHandler.isInternalEmailOnlyBlock(settings),
+            "a block with only internal emails (no users, group or internal usernames) must be detected");
+    }
+
+    @Test
+    void testBlockWithoutInternalEmailsIsNotInternalEmailOnly() {
+        RecipientSettings settings = new RecipientSettings(false, true, null, Set.of("user-a"), Set.of("a@b.com"));
+        assertFalse(EmailMessageHandler.isInternalEmailOnlyBlock(settings),
+            "a block without internal emails must not be treated as internal-email-only");
+    }
+
+    @Test
+    void testBlockWithInternalEmailsAndUsersIsNotInternalEmailOnly() {
+        RecipientSettings settings = new RecipientSettings(false, true, null, Set.of("user-a"), null,
+            null, Set.of("internal@redhat.com"));
+        assertFalse(EmailMessageHandler.isInternalEmailOnlyBlock(settings),
+            "a block that also targets org users must still be sent to the resolver");
+    }
+
+    @Test
+    void testBlockWithInternalEmailsAndInternalUsernamesIsNotInternalEmailOnly() {
+        RecipientSettings settings = new RecipientSettings(false, true, null, null, null,
+            Set.of("rh-username"), Set.of("internal@redhat.com"));
+        assertFalse(EmailMessageHandler.isInternalEmailOnlyBlock(settings),
+            "a block with internal usernames must still be sent to the resolver to be resolved");
+    }
+
+    @Test
+    void testBlockWithInternalEmailsAndGroupIsNotInternalEmailOnly() {
+        RecipientSettings settings = new RecipientSettings(false, true, UUID.randomUUID(), null, null,
+            null, Set.of("internal@redhat.com"));
+        assertFalse(EmailMessageHandler.isInternalEmailOnlyBlock(settings),
+            "a block that targets a group must still be sent to the resolver");
     }
 
     // --- Subscription type tests ---

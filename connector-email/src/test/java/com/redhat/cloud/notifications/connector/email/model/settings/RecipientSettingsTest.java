@@ -91,4 +91,50 @@ class RecipientSettingsTest {
         assertEquals(Set.of("alice"), rs.getUsers());
         assertEquals(Set.of("a@example.com"), rs.getEmails());
     }
+
+    @Test
+    void testConstructorAndGettersWithInternalUsers() {
+        RecipientSettings rs = new RecipientSettings(false, false, null, Set.of("alice"), Set.of("a@example.com"),
+            Set.of("rhuser1"), Set.of("rh@redhat.com"));
+        assertEquals(Set.of("rhuser1"), rs.getInternalUsernames());
+        assertEquals(Set.of("rh@redhat.com"), rs.getInternalEmails());
+    }
+
+    @Test
+    void testFiveArgConstructorLeavesInternalUsersNull() {
+        RecipientSettings rs = new RecipientSettings(false, false, null, Set.of("alice"), Set.of("a@example.com"));
+        assertNull(rs.getInternalUsernames());
+        assertNull(rs.getInternalEmails());
+    }
+
+    @Test
+    void testInequalityWithDifferentInternalUsernames() {
+        RecipientSettings r1 = new RecipientSettings(false, false, null, null, null, Set.of("rhuser1"), null);
+        RecipientSettings r2 = new RecipientSettings(false, false, null, null, null, Set.of("rhuser2"), null);
+        assertNotEquals(r1, r2);
+    }
+
+    @Test
+    void testInequalityWithDifferentInternalEmails() {
+        RecipientSettings r1 = new RecipientSettings(false, false, null, null, null, null, Set.of("a@redhat.com"));
+        RecipientSettings r2 = new RecipientSettings(false, false, null, null, null, null, Set.of("b@redhat.com"));
+        assertNotEquals(r1, r2);
+    }
+
+    @Test
+    void testEqualityWithSameInternalUsers() {
+        RecipientSettings r1 = new RecipientSettings(false, false, null, Set.of("alice"), null, Set.of("rhuser1"), Set.of("a@redhat.com"));
+        RecipientSettings r2 = new RecipientSettings(false, false, null, Set.of("alice"), null, Set.of("rhuser1"), Set.of("a@redhat.com"));
+        assertEquals(r1, r2);
+        assertEquals(r1.hashCode(), r2.hashCode());
+    }
+
+    @Test
+    void testJsonDeserializationWithInternalUsers() throws Exception {
+        String json = "{\"admins_only\":false,\"ignore_user_preferences\":false,"
+            + "\"internal_usernames\":[\"rhuser1\"],\"internal_emails\":[\"rh@redhat.com\"]}";
+        RecipientSettings rs = new ObjectMapper().readValue(json, RecipientSettings.class);
+        assertEquals(Set.of("rhuser1"), rs.getInternalUsernames());
+        assertEquals(Set.of("rh@redhat.com"), rs.getInternalEmails());
+    }
 }

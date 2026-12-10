@@ -13,6 +13,7 @@ import jakarta.inject.Inject;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -49,12 +50,94 @@ public class RecipientsResolver {
 
         final boolean applyKesselRestriction = recipientsAuthorizationCriterion != null && recipientsResolverConfig.isUseKesselEnabled(orgId);
 
-        return recipientSettings.stream()
+        Set<User> recipients = recipientSettings.stream()
             .flatMap(r -> recipientUsers(orgId, r, requestUsersIntersection, lowerCaseSubscribers, lowerCaseUnsubscribers, subscribedByDefault, authorizedUserIds, applyKesselRestriction).stream())
+            .collect(Collectors.toCollection(HashSet::new));
+
+        recipients.addAll(resolveInternalUsers(orgId, recipientSettings, recipients));
+
+        return recipients;
+    }
+
+    /**
+     * Resolves internal users (Red Hat employees) explicitly targeted by the event. Unlike org
+     * users, they are looked up with no org_id (by internal username) and are added unconditionally:
+     * they are not members of the org, so the org-scoped filters (subscription / unsubscription /
+     * user-intersection and the Kessel authorization restriction) do not apply to them. The IT
+     * lookup already restricts them to @redhat.com addresses, and the feature is gated behind the
+     * fetch-internal-users toggle.
+     *
+     * @param alreadyResolved the org recipients already resolved; internal users whose email already
+     *                        appears there are dropped so a Red Hat employee who is also an org member
+     *                        is not notified twice (User equality is by username, which differs between
+     *                        the IT principal and the org username, but the email is the same).
+     */
+    private Set<User> resolveInternalUsers(String orgId, Set<RecipientSettings> recipientSettings, Set<User> alreadyResolved) {
+        if (!recipientsResolverConfig.isFetchInternalUsersEnabled(orgId)) {
+            return Collections.emptySet();
+        }
+
+        Set<String> internalUsernames = recipientSettings.stream()
+            .map(RecipientSettings::getInternalUsernames)
+            .filter(Objects::nonNull)
+            .flatMap(Set::stream)
             .collect(toSet());
+
+        if (internalUsernames.isEmpty()) {
+            return Collections.emptySet();
+        }
+
+        Set<String> existingEmails = alreadyResolved.stream()
+            .map(User::getEmail)
+            .filter(Objects::nonNull)
+            .map(email -> email.toLowerCase())
+            .collect(toSet());
+
+        Set<User> internalUsers = new HashSet<>(fetchingUsers.getUsersByUserPrincipals(internalUsernames));
+        internalUsers.removeIf(user -> user.getEmail() != null && existingEmails.contains(user.getEmail().toLowerCase()));
+
+        // Only the count is logged: the resolved usernames are Red Hat employee IT principals and
+        // logging them would leak who a given org targeted into log aggregation systems.
+        Log.infof("%d internal users resolved for org ID %s", internalUsers.size(), orgId);
+        return internalUsers;
+    }
+
+    /**
+     * A request is "internal only" when it targets internal users but carries no regular org-user
+     * targeting (no users and no group). Such a request must not resolve to the whole org via the
+     * empty-users fallback; only its internal users are notified.
+     *
+     * <p>This guard is intentionally independent of the {@code fetch-internal-users} toggle. When the
+     * toggle is off, an internal-only request resolves to nobody rather than falling through to the
+     * empty-users fallback. That is the deliberate safe choice: falling through would notify the whole
+     * org (an internal-only block typically carries {@code ignoreUserPreferences=true}), turning a
+     * message meant for a couple of Red Hat employees into an org-wide broadcast. Resolving to nobody
+     * while the toggle is still rolling out is preferable to that over-notification, and is covered by
+     * {@code testInternalOnlyRecipientResolvesToNobodyWhenFlagDisabled}.
+     */
+    private static boolean isInternalOnlyRequest(RecipientSettings request) {
+        return request.getInternalUsernames() != null && !request.getInternalUsernames().isEmpty()
+            && (request.getUsers() == null || request.getUsers().isEmpty())
+            && request.getGroupUUID() == null;
     }
 
     private Set<User> recipientUsers(String orgId, RecipientSettings request, Optional<Set<String>> requestUsersIntersection, Set<String> subscribers, Set<String> unsubscribers, boolean subscribedByDefault, final Set<String> authorizedUserIds, boolean applyKesselRestriction) {
+
+        /*
+         * A recipient block that only targets internal users (internal usernames set, but no regular
+         * users and no group) must not fall back to the "empty users list = whole org" behaviour.
+         * Its internal users are resolved separately in resolveInternalUsers(...).
+         */
+        if (isInternalOnlyRequest(request)) {
+            /*
+             * When the toggle is off, resolveInternalUsers(...) returns nothing, so this block resolves
+             * to nobody. Log it so the silent drop is observable during the feature rollout window.
+             */
+            if (!recipientsResolverConfig.isFetchInternalUsersEnabled(orgId)) {
+                Log.infof("Internal-only recipient block resolved to nobody for org ID %s: the fetch-internal-users toggle is disabled", orgId);
+            }
+            return Collections.emptySet();
+        }
 
         /*
          * When:

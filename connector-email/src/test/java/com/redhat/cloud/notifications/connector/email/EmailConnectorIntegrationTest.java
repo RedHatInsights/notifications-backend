@@ -33,8 +33,10 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.redhat.cloud.notifications.connector.email.CloudEventHistoryBuilder.TOTAL_RECIPIENTS_KEY;
 import static com.redhat.cloud.notifications.connector.v2.metrics.ConnectorMetrics.INTEGRATION_TIME_TIMER_NAME;
@@ -242,6 +244,140 @@ class EmailConnectorIntegrationTest extends BaseConnectorIntegrationTest {
     }
 
     @Test
+    void testInternalEmailsAreAlwaysRestrictedToRedhatEvenWhenInternalOnlyToggleOff() throws Exception {
+        // The emails-internal-only toggle is OFF: a regular direct email keeps whatever domain it has,
+        // but internal users' emails are still restricted to @redhat.com (intrinsic to the feature).
+        emailConnectorConfig.setEmailsInternalOnlyEnabled(false);
+        // The internal-users feature is enabled for this org.
+        doReturn(true).when(emailConnectorConfig).isFetchInternalUsersEnabled(anyString());
+        // Resolver returns no org users; only the direct / internal emails should be delivered.
+        setupMocks(200, "[]", 200, 0);
+
+        RecipientSettings recipientSettings = new RecipientSettings(false, false, null, null,
+            Set.of("regular-external@partner.com"),
+            Set.of("rhuser1"), Set.of("internal@redhat.com", "external-internal@notredhat.com"));
+        EmailNotification emailNotification = new EmailNotification(
+            "Not used",
+            "123456",
+            List.of(recipientSettings),
+            new ArrayList<>(),
+            new ArrayList<>(),
+            false,
+            null,
+            buildInstantEmailContext(),
+            false,
+            "INSTANT"
+        );
+        JsonObject payload = JsonObject.mapFrom(emailNotification);
+
+        String cloudEventId = sendCloudEventMessage(payload);
+        JsonObject data = waitForOutgoingMessage(cloudEventId);
+        assertTrue(data.getBoolean("successful"));
+
+        @SuppressWarnings("unchecked")
+        final ArgumentCaptor<List<String>> listCaptor = ArgumentCaptor.forClass((Class) List.class);
+        verify(bopManager, times(1))
+            .sendToBop(listCaptor.capture(), anyString(), anyString(), anyString());
+
+        Set<String> receivedEmails = new HashSet<>();
+        listCaptor.getAllValues().forEach(receivedEmails::addAll);
+        // Regular direct email is kept (toggle off); the internal @redhat.com email is kept; the
+        // non-@redhat.com internal email is filtered out unconditionally.
+        assertEquals(Set.of("regular-external@partner.com", "internal@redhat.com"), receivedEmails);
+        assertEquals(2, data.getJsonObject("details").getInteger(TOTAL_RECIPIENTS_KEY));
+    }
+
+    @Test
+    void testInternalEmailsAreNotDeliveredWhenFeatureDisabled() throws Exception {
+        // fetch-internal-users is OFF (default): internal emails must not be delivered, but a regular
+        // direct email is unaffected.
+        doReturn(false).when(emailConnectorConfig).isFetchInternalUsersEnabled(anyString());
+        emailConnectorConfig.setEmailsInternalOnlyEnabled(false);
+        setupMocks(200, "[]", 200, 0);
+
+        RecipientSettings recipientSettings = new RecipientSettings(false, false, null, null,
+            Set.of("regular-external@partner.com"),
+            Set.of("rhuser1"), Set.of("internal@redhat.com"));
+        EmailNotification emailNotification = new EmailNotification(
+            "Not used",
+            "123456",
+            List.of(recipientSettings),
+            new ArrayList<>(),
+            new ArrayList<>(),
+            false,
+            null,
+            buildInstantEmailContext(),
+            false,
+            "INSTANT"
+        );
+        JsonObject payload = JsonObject.mapFrom(emailNotification);
+
+        String cloudEventId = sendCloudEventMessage(payload);
+        JsonObject data = waitForOutgoingMessage(cloudEventId);
+        assertTrue(data.getBoolean("successful"));
+
+        @SuppressWarnings("unchecked")
+        final ArgumentCaptor<List<String>> listCaptor = ArgumentCaptor.forClass((Class) List.class);
+        verify(bopManager, times(1))
+            .sendToBop(listCaptor.capture(), anyString(), anyString(), anyString());
+
+        Set<String> receivedEmails = new HashSet<>();
+        listCaptor.getAllValues().forEach(receivedEmails::addAll);
+        // The internal email is dropped because the feature is off; the regular direct email remains.
+        assertEquals(Set.of("regular-external@partner.com"), receivedEmails);
+        assertEquals(1, data.getJsonObject("details").getInteger(TOTAL_RECIPIENTS_KEY));
+    }
+
+    @Test
+    void testInternalEmailOnlyBlockIsNotForwardedToResolver() throws Exception {
+        // A block that targets internal users by email only (no users, no group, no internal usernames)
+        // must not be sent to the recipients resolver: there its empty users list would fall through the
+        // "empty users = whole org" path and notify the entire org. The internal email itself is still
+        // delivered directly by the connector.
+        doReturn(true).when(emailConnectorConfig).isFetchInternalUsersEnabled(anyString());
+        emailConnectorConfig.setEmailsInternalOnlyEnabled(false);
+        setupMocks(200, "[]", 200, 0);
+
+        RecipientSettings recipientSettings = new RecipientSettings(false, true, null, null,
+            null, null, Set.of("internal@redhat.com"));
+        EmailNotification emailNotification = new EmailNotification(
+            "Not used",
+            "123456",
+            List.of(recipientSettings),
+            new ArrayList<>(),
+            new ArrayList<>(),
+            false,
+            null,
+            buildInstantEmailContext(),
+            false,
+            "INSTANT"
+        );
+        JsonObject payload = JsonObject.mapFrom(emailNotification);
+
+        String cloudEventId = sendCloudEventMessage(payload);
+        JsonObject data = waitForOutgoingMessage(cloudEventId);
+        assertTrue(data.getBoolean("successful"));
+
+        // Regression guard: the internal-email-only block must not appear in any request sent to the
+        // resolver. Before the fix the block was serialized (with its internal_emails) into the resolver
+        // request, where its empty users list would make the resolver notify the whole org.
+        MockServerLifecycleManager.getClient().verify(0,
+            putRequestedFor(urlEqualTo("/internal/notifications/v1/recipients-resolver"))
+                .withRequestBody(containing("internal@redhat.com")));
+
+        // The internal email is still delivered directly by the connector.
+        @SuppressWarnings("unchecked")
+        final ArgumentCaptor<List<String>> listCaptor = ArgumentCaptor.forClass((Class) List.class);
+        verify(bopManager, times(1))
+            .sendToBop(listCaptor.capture(), anyString(), anyString(), anyString());
+
+        Set<String> receivedEmails = new HashSet<>();
+        listCaptor.getAllValues().forEach(receivedEmails::addAll);
+        assertEquals(Set.of("internal@redhat.com"), receivedEmails);
+        assertEquals(1, data.getJsonObject("details").getInteger(TOTAL_RECIPIENTS_KEY));
+    }
+
+    @Test
     void testLocalizedInstantEmailGroupsRecipientsByLocale() throws Exception {
         // Enable the localized-emails toggle for this notification's org.
         doReturn(true).when(emailConnectorConfig).isLocalizedEmailsEnabled(anyString());
@@ -336,6 +472,34 @@ class EmailConnectorIntegrationTest extends BaseConnectorIntegrationTest {
 
         assertMetricsIncrement(1, 0);
         assertHandlerDurationTimerRecorded(1);
+    }
+
+    @Test
+    void testEmailsAreDeduplicatedCaseInsensitively() throws Exception {
+        // Non-localized path (single BOP send). The same address is provided both as a resolved user's
+        // email and as a direct email, in different cases. Email addresses are case-insensitive, so the
+        // two must collapse into a single recipient instead of being sent the notification twice.
+        User user = TestUtils.createUser("rh-user");
+        user.setEmail("Mixed.Case@Redhat.com");
+        String strUsers = objectMapper.writeValueAsString(Set.of(user));
+        setupMocks(200, strUsers, 200, 0);
+
+        JsonObject payload = buildEmailPayload(buildInstantEmailContext(), false, Set.of("mixed.case@redhat.com"));
+        String cloudEventId = sendCloudEventMessage(payload);
+
+        JsonObject data = waitForOutgoingMessage(cloudEventId);
+        assertTrue(data.getBoolean("successful"));
+        assertEquals(1, data.getJsonObject("details").getInteger(TOTAL_RECIPIENTS_KEY));
+
+        @SuppressWarnings("unchecked")
+        final ArgumentCaptor<List<String>> listCaptor = ArgumentCaptor.forClass((Class) List.class);
+        verify(bopManager, times(1))
+            .sendToBop(listCaptor.capture(), anyString(), anyString(), anyString());
+
+        Set<String> receivedEmails = new HashSet<>();
+        listCaptor.getAllValues().forEach(receivedEmails::addAll);
+        // The two case-variants collapse to a single lower-cased address.
+        assertEquals(Set.of("mixed.case@redhat.com"), receivedEmails);
     }
 
     @Test
