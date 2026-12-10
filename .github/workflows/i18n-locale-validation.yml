@@ -1,0 +1,31 @@
+name: Validate locale catalogs
+
+# Validates the Qute message-bundle .properties catalogs (source + translated
+# locales) wired to the Phrase TMS pipeline. See docs/i18n-phrase-pipeline.md.
+#
+# Pinned to the i18n-tooling commit the hub's sync-consumer.yml uses. That commit
+# MUST include the built-in `java-properties` catalog adapter
+# (RedHatInsights/i18n-tooling, RHCLOUD-52563). Until that change merges and the
+# hub re-pins past 341ba9f, this workflow cannot resolve the `java-properties`
+# adapter. Replace the ref below with that reviewed immutable SHA before merging.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/i18n-locale-validation.yml
+      - .github/i18n/**
+      - common-template/src/main/resources/messages/**
+
+permissions: {}
+
+jobs:
+  validate:
+    # TODO(RHCLOUD-52563): pin to the reviewed i18n-tooling SHA that ships the
+    # java-properties adapter (the same SHA the hub bumps sync-consumer.yml to).
+    # zizmor: ignore[unpinned-uses] -- placeholder ref; replace before merge.
+    uses: RedHatInsights/i18n-tooling/.github/workflows/i18n-validate.yml@<reviewed-commit-sha>
+    with:
+      catalog-only: true
+      validation-config: .github/i18n/catalog-validation.json
+    permissions:
+      contents: read

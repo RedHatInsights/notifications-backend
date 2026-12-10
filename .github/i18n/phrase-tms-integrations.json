@@ -1,0 +1,20 @@
+{
+  "preset": "hcc-ui",
+  "locales": ["fr"],
+  "state": {
+    "branch": "i18n-tms-state-integrations",
+    "directory": ".github/i18n-state/batches"
+  },
+  "sourceCatalog": {
+    "path": "common-template/src/main/resources/messages/integrations.properties",
+    "filename": "notifications-backend.integrations.en.properties",
+    "adapter": "java-properties",
+    "locale": "en",
+    "useProjectFileImportSettings": true
+  },
+  "targetAdapter": "java-properties",
+  "targetOutputPath": "common-template/src/main/resources/messages/integrations_{locale}.properties",
+  "completionPolicy": {
+    "default": "per-locale"
+  }
+}
