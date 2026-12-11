@@ -90,6 +90,61 @@ public class WorkspaceRepositoryTest extends DbIsolatedTest {
     }
 
     @Test
+    void testGetOrCreateDefaultWorkspace_CreatesWorkspaceFromRbacLookup() {
+        String orgId = "test-org-default-workspace";
+
+        Workspace workspace = workspaceRepository.createOrGetDefaultWorkspace(orgId);
+
+        // The RBAC workspace lookup is disabled in tests, so the workspace ID
+        // is the deterministic UUID derived from the org ID.
+        UUID expectedWorkspaceId = UUID.nameUUIDFromBytes(
+            ("workspace-for-" + orgId).getBytes(java.nio.charset.StandardCharsets.UTF_8)
+        );
+        assertNotNull(workspace);
+        assertEquals(expectedWorkspaceId, workspace.getId());
+        assertEquals(orgId, workspace.getOrgId());
+    }
+
+    @Test
+    void testGetOrCreateDefaultWorkspace_IsIdempotent() {
+        String orgId = "test-org-default-workspace-idempotent";
+
+        Workspace workspace1 = workspaceRepository.createOrGetDefaultWorkspace(orgId);
+        Workspace workspace2 = workspaceRepository.createOrGetDefaultWorkspace(orgId);
+
+        assertEquals(workspace1.getId(), workspace2.getId(),
+            "Calling twice should return the same workspace");
+    }
+
+    @Test
+    void testGetOrCreateDefaultWorkspace_PrefersExistingRecordOverRbacLookup() {
+        String orgId = "test-org-existing-record-preferred";
+        // Not the UUID the disabled-in-tests RBAC lookup would return, so the
+        // assertions prove the existing record was used.
+        UUID existingWorkspaceId = UUID.randomUUID();
+
+        workspaceRepository.createOrGetWorkspace(existingWorkspaceId, orgId);
+
+        Workspace workspace = workspaceRepository.createOrGetDefaultWorkspace(orgId);
+
+        assertEquals(existingWorkspaceId, workspace.getId(),
+            "An existing workspace record must be reused instead of calling RBAC again");
+        assertEquals(1, countWorkspacesByOrgId(orgId),
+            "No second workspace row must be created when one already exists");
+    }
+
+    @Test
+    void testGetOrCreateDefaultWorkspace_NullOrgIdReturnsSystemWorkspace() {
+        Workspace workspace = workspaceRepository.createOrGetDefaultWorkspace(null);
+
+        assertNotNull(workspace,
+            "System integrations (no org ID) must be assigned the system workspace");
+        assertEquals(workspaceRepository.getSystemWorkspace().getId(), workspace.getId(),
+            "The system workspace (created by migration V1.143.0) must be returned");
+        assertNull(workspace.getOrgId());
+    }
+
+    @Test
     void testGetSystemWorkspace_ReturnsMigrationCreatedWorkspace() {
         // System workspace is created by migration V1.143.0
         Workspace workspace = workspaceRepository.getSystemWorkspace();
@@ -372,6 +427,14 @@ public class WorkspaceRepositoryTest extends DbIsolatedTest {
     }
 
     // Helper methods
+
+    @Transactional
+    long countWorkspacesByOrgId(String orgId) {
+        return em.createQuery(
+            "SELECT COUNT(w) FROM Workspace w WHERE w.orgId = :orgId", Long.class)
+            .setParameter("orgId", orgId)
+            .getSingleResult();
+    }
 
     @Transactional
     void createEndpoint(String orgId, String name, Workspace workspace) {

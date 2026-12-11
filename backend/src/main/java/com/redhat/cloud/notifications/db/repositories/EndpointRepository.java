@@ -40,6 +40,9 @@ public class EndpointRepository {
     @Inject
     EntityManager entityManager;
 
+    @Inject
+    WorkspaceRepository workspaceRepository;
+
     public void checkEndpointNameDuplicate(Endpoint endpoint) {
 
         String hql = "SELECT COUNT(*) FROM Endpoint WHERE name = :name AND orgId = :orgId";
@@ -235,6 +238,9 @@ public class EndpointRepository {
         endpoint.setProperties(properties);
         endpoint.setAccountId(accountId);
         endpoint.setOrgId(orgId);
+        // RHCLOUD-53876: org-scoped endpoints get their org's default workspace,
+        // and system endpoints (orgId == null) get the system workspace.
+        endpoint.setWorkspace(workspaceRepository.createOrGetDefaultWorkspace(orgId));
         endpoint.setEnabled(true);
         endpoint.setDescription(String.format("System %s endpoint", label.toLowerCase()));
         endpoint.setName(name);

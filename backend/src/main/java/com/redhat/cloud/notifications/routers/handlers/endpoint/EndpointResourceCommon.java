@@ -12,6 +12,7 @@ import com.redhat.cloud.notifications.db.repositories.EndpointEventTypeRepositor
 import com.redhat.cloud.notifications.db.repositories.EndpointRepository;
 import com.redhat.cloud.notifications.db.repositories.EventTypeRepository;
 import com.redhat.cloud.notifications.db.repositories.NotificationRepository;
+import com.redhat.cloud.notifications.db.repositories.WorkspaceRepository;
 import com.redhat.cloud.notifications.models.Application;
 import com.redhat.cloud.notifications.models.BehaviorGroup;
 import com.redhat.cloud.notifications.models.Bundle;
@@ -96,6 +97,9 @@ public class EndpointResourceCommon {
 
     @Inject
     WorkspaceUtils workspaceUtils;
+
+    @Inject
+    WorkspaceRepository workspaceRepository;
 
     @Inject
     KesselInventoryAuthorization kesselInventoryAuthorization;
@@ -386,6 +390,8 @@ public class EndpointResourceCommon {
         endpoint.setEventTypes(endpointEventTypeRepository.fetchAndValidateEndpointsEventTypesAssociation(eventTypes, Set.of(endpoint.getType())));
 
         this.secretUtils.createSecretsForEndpoint(endpoint);
+
+        endpoint.setWorkspace(workspaceRepository.createOrGetDefaultWorkspace(orgId));
 
         final Endpoint createdEndpoint = this.endpointRepository.createEndpoint(endpoint);
 
