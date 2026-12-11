@@ -3,8 +3,10 @@ package com.redhat.cloud.notifications.config;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.redhat.cloud.notifications.unleash.ToggleRegistry;
+import com.redhat.cloud.notifications.unleash.UnleashContextBuilder;
 import com.redhat.cloud.notifications.utils.DigestCronUtils;
 import io.getunleash.Unleash;
+import io.getunleash.UnleashContext;
 import io.getunleash.variant.Payload;
 import io.getunleash.variant.Variant;
 import io.quarkus.logging.Log;
@@ -20,6 +22,7 @@ import java.time.LocalTime;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.UUID;
 
 import static com.redhat.cloud.notifications.utils.DigestCronUtils.NOTIFICATIONS_DEFAULT_DAILY_DIGEST_CRON;
 import static com.redhat.cloud.notifications.utils.DigestCronUtils.NOTIFICATIONS_DEFAULT_WEEKLY_DIGEST_CRON;
@@ -44,6 +47,8 @@ public class AggregatorConfig {
      */
     private String activeClusterToggle;
     private String suspendWeeklyAggregation;
+    private String newAggregationPipelineToggle;
+    private String includeSeverityToFilterRecipientsToggle;
 
     @ConfigProperty(name = CLUSTER_ID)
     Optional<String> clusterId;
@@ -76,6 +81,8 @@ public class AggregatorConfig {
     void registerToggles() {
         activeClusterToggle = toggleRegistry.register("notifications-aggregator-active-cluster", true);
         suspendWeeklyAggregation = toggleRegistry.register("notifications-aggregator-suspend-weekly-aggregation", true);
+        newAggregationPipelineToggle = toggleRegistry.register("notifications-aggregator-new-aggregation-pipeline", true);
+        includeSeverityToFilterRecipientsToggle = toggleRegistry.register("include-severity-to-filter-recipients", true);
         Log.infof("Registered Unleash toggle: %s", activeClusterToggle);
     }
 
@@ -182,6 +189,29 @@ public class AggregatorConfig {
 
     public boolean isWeeklyAggregationSuspended() {
         return unleash.isEnabled(suspendWeeklyAggregation, false);
+    }
+
+    /**
+     * Whether the aggregator should additionally build the aggregated email payloads for the given org (the new
+     * aggregation pipeline). Evaluated per org. It is false by default and whenever Unleash is inactive.
+     */
+    public boolean isNewAggregationPipelineEnabled(String orgId) {
+        return unleash.isEnabled(newAggregationPipelineToggle, UnleashContextBuilder.buildUnleashContextWithOrgId(orgId), false);
+    }
+
+    /**
+     * Whether recipients should be filtered by event severity for the given org and application.
+     */
+    public boolean isIncludeSeverityToFilterRecipientsEnabled(String orgId, UUID applicationId) {
+        final UnleashContext.Builder builder = UnleashContext.builder();
+        if (orgId != null) {
+            builder.addProperty("orgId", orgId);
+        }
+        if (applicationId != null) {
+            builder.addProperty("applicationId", applicationId.toString());
+        }
+
+        return unleash.isEnabled(includeSeverityToFilterRecipientsToggle, builder.build(), false);
     }
 
     void logConfigAtStartup(@Observes Startup event) {
