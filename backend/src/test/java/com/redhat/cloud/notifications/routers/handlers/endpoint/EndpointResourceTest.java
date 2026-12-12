@@ -29,6 +29,7 @@ import com.redhat.cloud.notifications.models.PagerDutySeverity;
 import com.redhat.cloud.notifications.models.SourcesSecretable;
 import com.redhat.cloud.notifications.models.SystemSubscriptionProperties;
 import com.redhat.cloud.notifications.models.WebhookProperties;
+import com.redhat.cloud.notifications.models.Workspace;
 import com.redhat.cloud.notifications.models.dto.v1.EventTypeDTO;
 import com.redhat.cloud.notifications.models.dto.v1.endpoint.EndpointDTO;
 import com.redhat.cloud.notifications.models.dto.v1.endpoint.EndpointMapper;
@@ -59,6 +60,7 @@ import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import jakarta.transaction.Transactional;
 import jakarta.ws.rs.HttpMethod;
 import jakarta.ws.rs.core.UriBuilder;
 import org.apache.commons.lang3.RandomStringUtils;
@@ -487,6 +489,259 @@ public class EndpointResourceTest extends DbIsolatedTest {
             });
 
         assertEquals(1, bgList.size());
+    }
+
+    /**
+     * RHCLOUD-52400: endpoints created through the public REST API are
+     * automatically assigned the organization's default workspace, and the
+     * workspace record is created if it does not exist yet.
+     */
+    @Test
+    void testCreateEndpointAssignsWorkspace() {
+        String identityHeaderValue = TestHelpers.encodeRHIdentityInfo(DEFAULT_ACCOUNT_ID, DEFAULT_ORG_ID, DEFAULT_USER);
+        Header identityHeader = TestHelpers.createRHIdentityHeader(identityHeaderValue);
+
+        MockServerConfig.addMockRbacAccess(identityHeaderValue, FULL_ACCESS);
+
+        // The default workspace ID lookup is already mocked in the beforeEach
+        // method: the default org gets KesselTestHelper.RBAC_DEFAULT_WORKSPACE_ID.
+
+        WebhookProperties properties = new WebhookProperties();
+        properties.setMethod(POST);
+        properties.setDisableSslVerification(false);
+        properties.setSecretToken("my-super-secret-token");
+        properties.setUrl(getMockServerUrl());
+
+        Endpoint ep = new Endpoint();
+        ep.setType(EndpointType.WEBHOOK);
+        ep.setName("endpoint with auto-assigned workspace");
+        ep.setDescription("created to verify the workspace auto-assignment");
+        ep.setEnabled(true);
+        ep.setProperties(properties);
+
+        mockSources(properties);
+
+        Response response = given()
+            .header(identityHeader)
+            .when()
+            .contentType(JSON)
+            .body(Json.encode(this.endpointMapper.toDTO(ep)))
+            .post("/endpoints")
+            .then()
+            .statusCode(HttpStatus.SC_OK)
+            .contentType(JSON)
+            .extract().response();
+
+        JsonObject responsePoint = new JsonObject(response.getBody().asString());
+        UUID firstEndpointId = UUID.fromString(responsePoint.getString("id"));
+        assertNotNull(firstEndpointId);
+
+        // The endpoint is assigned the org's default workspace...
+        assertEquals(KesselTestHelper.RBAC_DEFAULT_WORKSPACE_ID, getEndpointWorkspaceId(firstEndpointId));
+
+        // ...and the workspace record exists for the org.
+        Workspace workspace = getWorkspaceByOrgId(DEFAULT_ORG_ID);
+        assertNotNull(workspace, "A workspace record should have been created for the org");
+        assertEquals(KesselTestHelper.RBAC_DEFAULT_WORKSPACE_ID, workspace.getId());
+
+        // A second endpoint from the same org is assigned the same workspace,
+        // and no duplicate workspace record is created.
+        ep.setName("second endpoint with auto-assigned workspace");
+        response = given()
+            .header(identityHeader)
+            .when()
+            .contentType(JSON)
+            .body(Json.encode(this.endpointMapper.toDTO(ep)))
+            .post("/endpoints")
+            .then()
+            .statusCode(HttpStatus.SC_OK)
+            .contentType(JSON)
+            .extract().response();
+
+        responsePoint = new JsonObject(response.getBody().asString());
+        UUID secondEndpointId = UUID.fromString(responsePoint.getString("id"));
+        assertNotNull(secondEndpointId);
+
+        assertEquals(KesselTestHelper.RBAC_DEFAULT_WORKSPACE_ID, getEndpointWorkspaceId(secondEndpointId));
+        assertEquals(1, countWorkspacesByOrgId(DEFAULT_ORG_ID));
+    }
+
+    /**
+     * RHCLOUD-52400: when the workspace lookup from RBAC fails, the endpoint
+     * creation fails with a 500 error whose message indicates that the
+     * workspace lookup failed, and no endpoint is persisted.
+     */
+    @Test
+    void testCreateEndpointWorkspaceLookupFailure() {
+        String orgId = "org-with-failing-workspace-lookup";
+        when(workspaceUtils.getDefaultWorkspaceId(orgId)).thenThrow(new RuntimeException("Failed to fetch a default workspace from RBAC"));
+
+        String identityHeaderValue = TestHelpers.encodeRHIdentityInfo(DEFAULT_ACCOUNT_ID, orgId, DEFAULT_USER);
+        Header identityHeader = TestHelpers.createRHIdentityHeader(identityHeaderValue);
+
+        MockServerConfig.addMockRbacAccess(identityHeaderValue, FULL_ACCESS);
+
+        WebhookProperties properties = new WebhookProperties();
+        properties.setMethod(POST);
+        properties.setDisableSslVerification(false);
+        properties.setSecretToken("my-super-secret-token");
+        properties.setUrl(getMockServerUrl());
+
+        Endpoint ep = new Endpoint();
+        ep.setType(EndpointType.WEBHOOK);
+        ep.setName("endpoint with failing workspace lookup");
+        ep.setDescription("created to verify the workspace lookup failure handling");
+        ep.setEnabled(true);
+        ep.setProperties(properties);
+
+        given()
+            .header(identityHeader)
+            .when()
+            .contentType(JSON)
+            .body(Json.encode(this.endpointMapper.toDTO(ep)))
+            .post("/endpoints")
+            .then()
+            .statusCode(HttpStatus.SC_INTERNAL_SERVER_ERROR)
+            .body(Matchers.containsString("workspace lookup"));
+
+        // The endpoint creation was rolled back: no endpoint and no workspace
+        // record were persisted for the org.
+        assertEquals(0, countEndpointsByOrgId(orgId));
+        assertNull(getWorkspaceByOrgId(orgId));
+    }
+
+    /**
+     * RHCLOUD-52400: when RBAC does not return any workspace ID — which can
+     * happen for legacy organizations — the endpoint is still created, without
+     * a workspace assignment.
+     */
+    @Test
+    void testCreateEndpointWithNullWorkspaceId() {
+        String orgId = "org-without-workspace";
+        when(workspaceUtils.getDefaultWorkspaceId(orgId)).thenReturn(null);
+
+        String identityHeaderValue = TestHelpers.encodeRHIdentityInfo(DEFAULT_ACCOUNT_ID, orgId, DEFAULT_USER);
+        Header identityHeader = TestHelpers.createRHIdentityHeader(identityHeaderValue);
+
+        MockServerConfig.addMockRbacAccess(identityHeaderValue, FULL_ACCESS);
+
+        WebhookProperties properties = new WebhookProperties();
+        properties.setMethod(POST);
+        properties.setDisableSslVerification(false);
+        properties.setSecretToken("my-super-secret-token");
+        properties.setUrl(getMockServerUrl());
+
+        Endpoint ep = new Endpoint();
+        ep.setType(EndpointType.WEBHOOK);
+        ep.setName("endpoint with null workspace");
+        ep.setDescription("created to verify the null workspace ID handling");
+        ep.setEnabled(true);
+        ep.setProperties(properties);
+
+        mockSources(properties);
+
+        Response response = given()
+            .header(identityHeader)
+            .when()
+            .contentType(JSON)
+            .body(Json.encode(this.endpointMapper.toDTO(ep)))
+            .post("/endpoints")
+            .then()
+            .statusCode(HttpStatus.SC_OK)
+            .contentType(JSON)
+            .extract().response();
+
+        JsonObject responsePoint = new JsonObject(response.getBody().asString());
+        UUID endpointId = UUID.fromString(responsePoint.getString("id"));
+        assertNotNull(endpointId);
+
+        // The endpoint was created, but without a workspace assignment.
+        assertNull(getEndpointWorkspaceId(endpointId));
+        assertNull(getWorkspaceByOrgId(orgId));
+    }
+
+    /**
+     * RHCLOUD-52400: drawer and email subscription endpoints created through
+     * the dedicated "system" endpoints are org-scoped and get the org's
+     * default workspace assigned on creation, like any other org-scoped
+     * endpoint.
+     */
+    @Test
+    void testSystemSubscriptionEndpointsGetWorkspace() {
+        String identityHeaderValue = TestHelpers.encodeRHIdentityInfo(DEFAULT_ACCOUNT_ID, DEFAULT_ORG_ID, DEFAULT_USER);
+        Header identityHeader = TestHelpers.createRHIdentityHeader(identityHeaderValue);
+
+        MockServerConfig.addMockRbacAccess(identityHeaderValue, FULL_ACCESS);
+
+        // The default workspace ID lookup is already mocked in the beforeEach
+        // method: the default org gets KesselTestHelper.RBAC_DEFAULT_WORKSPACE_ID.
+
+        RequestSystemSubscriptionProperties requestProps = new RequestSystemSubscriptionProperties();
+
+        Response response = given()
+            .header(identityHeader)
+            .when()
+            .contentType(JSON)
+            .body(Json.encode(requestProps))
+            .post("/endpoints/system/email_subscription")
+            .then()
+            .statusCode(HttpStatus.SC_OK)
+            .contentType(JSON)
+            .extract().response();
+
+        JsonObject responsePoint = new JsonObject(response.getBody().asString());
+        UUID emailEndpointId = UUID.fromString(responsePoint.getString("id"));
+        assertNotNull(emailEndpointId);
+
+        response = given()
+            .header(identityHeader)
+            .when()
+            .contentType(JSON)
+            .body(Json.encode(requestProps))
+            .post("/endpoints/system/drawer_subscription")
+            .then()
+            .statusCode(HttpStatus.SC_OK)
+            .contentType(JSON)
+            .extract().response();
+
+        responsePoint = new JsonObject(response.getBody().asString());
+        UUID drawerEndpointId = UUID.fromString(responsePoint.getString("id"));
+        assertNotNull(drawerEndpointId);
+
+        assertEquals(KesselTestHelper.RBAC_DEFAULT_WORKSPACE_ID, getEndpointWorkspaceId(emailEndpointId),
+            "Email subscription endpoints should get the org's default workspace assigned on creation");
+        assertEquals(KesselTestHelper.RBAC_DEFAULT_WORKSPACE_ID, getEndpointWorkspaceId(drawerEndpointId),
+            "Drawer subscription endpoints should get the org's default workspace assigned on creation");
+        assertEquals(1, countWorkspacesByOrgId(DEFAULT_ORG_ID));
+    }
+
+    @Transactional
+    UUID getEndpointWorkspaceId(UUID endpointId) {
+        Endpoint endpoint = entityManager.find(Endpoint.class, endpointId);
+        return endpoint.getWorkspace() != null ? endpoint.getWorkspace().getId() : null;
+    }
+
+    @Transactional
+    Workspace getWorkspaceByOrgId(String orgId) {
+        return entityManager.createQuery("SELECT w FROM Workspace w WHERE w.orgId = :orgId", Workspace.class)
+            .setParameter("orgId", orgId)
+            .getResultStream()
+            .findFirst()
+            .orElse(null);
+    }
+
+    @Transactional
+    long countWorkspacesByOrgId(String orgId) {
+        return entityManager.createQuery("SELECT COUNT(w) FROM Workspace w WHERE w.orgId = :orgId", Long.class)
+            .setParameter("orgId", orgId)
+            .getSingleResult();
+    }
+
+    @Transactional
+    long countEndpointsByOrgId(String orgId) {
+        return entityManager.createQuery("SELECT COUNT(e) FROM Endpoint e WHERE e.orgId = :orgId", Long.class)
+            .setParameter("orgId", orgId)
+            .getSingleResult();
     }
 
     @ParameterizedTest
