@@ -174,6 +174,18 @@ Email templates support locale-aware rendering via Quarkus Qute message bundles.
 - Reference messages in templates using the bundle name as namespace: `{integrations:messageKey}` or `{layout:messageKey}`.
 - If a `{#let}` block needs to resolve a variable before using it in a second `{#let}`, nest the two blocks rather than combining them on one line (Qute evaluates assignments left-to-right within a single `{#let}`).
 
+### Template Gotchas
+
+- **`.or()` only handles missing properties, not empty strings.** The Qute `.or(fallback)` method activates only when the preceding expression resolves to `Results.NotFound` (the property is absent or undefined). If the property is present but set to an empty string `""`, `.or()` will not trigger — the empty string is used as-is. When a context property may be present but empty, use `{#if}` / `{#else}` instead:
+  ```html
+  {#if action.context.customer_name}
+      <strong>{action.context.customer_name}</strong>
+  {#else}
+      <strong>{action.context.customer_id}</strong>
+  {/if}
+  ```
+- **`.or()` is appropriate when a property is guaranteed non-empty or truly optional.** Event context properties documented as mandatory in the notification pipeline can safely use `.or()` as a defensive fallback because they are never empty — only absent in error scenarios. See `docs/template-guidelines.md` for details.
+
 ## Key Gotchas
 
 - The `database` module has no Java code -- it exists solely to hold Flyway migration SQL files that are picked up by other modules at build time via classpath. Deterministic seed data and related bulk updates belong in Flyway SQL migrations, while runtime-dependent data initialization (e.g., external service calls) belongs in Java code. See `docs/database-guidelines.md` for details.
