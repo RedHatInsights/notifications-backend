@@ -28,10 +28,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install fullsend CLI
-        uses: fullsend-ai/fullsend@c34159a7bda2872758778b456b6fb9b9e211bd62 # v0.58.0
+        uses: fullsend-ai/fullsend@e52203228ec2d34aa58ca3b2a60727a29f74e981 # v0.59.0
         with:
           agent: __install_only__
-          version: v0.58.0
+          version: v0.59.0
 
       - name: Lint fullsend config
         env:
