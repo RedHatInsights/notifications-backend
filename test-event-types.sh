@@ -1790,58 +1790,6 @@ rhel_roadmap_roadmap_monthly_report() {
 }
 
 # -----------------------------------------------------------------------------
-# rhel / tasks / executed-task-completed
-# -----------------------------------------------------------------------------
-rhel_tasks_executed_task_completed() {
-    send_event "rhel / tasks / executed-task-completed" '{
-    "bundle": "rhel",
-    "application": "tasks",
-    "event_type": "executed-task-completed",
-    "timestamp": "'"$TIMESTAMP"'",
-    "org_id": "'"$ORG_ID"'",
-    "context": {},
-    "events": [
-        {
-            "metadata": {},
-            "payload": {
-                "task_name": "RHEL pre-upgrade analysis utility",
-                "executed_task_id": 9651,
-                "status": "Completed"
-            }
-        }
-    ]
-}'
-}
-
-# -----------------------------------------------------------------------------
-# rhel / tasks / job-failed
-# -----------------------------------------------------------------------------
-rhel_tasks_job_failed() {
-    send_event "rhel / tasks / job-failed" '{
-    "bundle": "rhel",
-    "application": "tasks",
-    "event_type": "job-failed",
-    "timestamp": "'"$TIMESTAMP"'",
-    "org_id": "'"$ORG_ID"'",
-    "context": {
-        "task_name": "test_task",
-        "task_slug": "leapp-preupgrade",
-        "executed_task_id": 10750
-    },
-    "events": [
-        {
-            "metadata": {},
-            "payload": {
-                "system_uuid": "0c1fa20b-889b-469c-993d-775c06480cd8",
-                "display_name": "iqe-jenkins-tasks-rhel-89-prod",
-                "status": "TIMEOUT"
-            }
-        }
-    ]
-}'
-}
-
-# -----------------------------------------------------------------------------
 # rhel / vulnerability / any-cve-known-exploit
 # -----------------------------------------------------------------------------
 rhel_vulnerability_any_cve_known_exploit() {
@@ -2415,9 +2363,6 @@ ALL_EVENTS=(
     "rhel_patch_new_advisory"
     # rhel / roadmap
     "rhel_roadmap_roadmap_monthly_report"
-    # rhel / tasks
-    "rhel_tasks_executed_task_completed"
-    "rhel_tasks_job_failed"
     # rhel / vulnerability
     "rhel_vulnerability_any_cve_known_exploit"
     "rhel_vulnerability_new_cve_severity"
