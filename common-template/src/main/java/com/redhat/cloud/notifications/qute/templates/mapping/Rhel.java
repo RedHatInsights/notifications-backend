@@ -37,9 +37,6 @@ public class Rhel {
     public static final String RESOURCE_OPTIMIZATION_APP_NAME = "resource-optimization";
     public static final String RESOURCE_OPTIMIZATION_FOLDER_NAME = "ResourceOptimization/";
 
-    static final String TASK_APP_NAME = "tasks";
-    static final String TASK_FOLDER_NAME = "Tasks/";
-
     public static final String VULNERABILITY_APP_NAME = "vulnerability";
     public static final String VULNERABILITY_FOLDER_NAME = "Vulnerability/";
 
@@ -62,9 +59,6 @@ public class Rhel {
     public static final String RETIRING_LIFECYCLE_REPORT = "retiring-lifecycle-monthly-report";
 
     public static final String ROADMAP_REPORT = "roadmap-monthly-report";
-
-    public static final String TASK_EXECUTED_TASK_COMPLETED = "executed-task-completed";
-    public static final String TASK_JOB_FAILED = "job-failed";
 
     public static final String VULNERABILITY_ANY_CVE_KNOWN_EXPLOIT = "any-cve-known-exploit";
     public static final String VULNERABILITY_NEW_CVE_SEVERITY = "new-cve-severity";
@@ -127,12 +121,6 @@ public class Rhel {
 
         // Resource optimization
         entry(new TemplateDefinition(EMAIL_DAILY_DIGEST_BODY, BUNDLE_NAME, RESOURCE_OPTIMIZATION_APP_NAME, null), RESOURCE_OPTIMIZATION_FOLDER_NAME + "dailyEmailBody.html"),
-
-        // Task
-        entry(new TemplateDefinition(DRAWER, BUNDLE_NAME, TASK_APP_NAME, TASK_EXECUTED_TASK_COMPLETED), TASK_FOLDER_NAME + "executedTaskCompletedBody.md"),
-        entry(new TemplateDefinition(DRAWER, BUNDLE_NAME, TASK_APP_NAME, TASK_JOB_FAILED), TASK_FOLDER_NAME + "jobFailedBody.md"),
-        entry(new TemplateDefinition(EMAIL_BODY, BUNDLE_NAME, TASK_APP_NAME, TASK_EXECUTED_TASK_COMPLETED), TASK_FOLDER_NAME + "executedTaskCompletedEmailBody.html"),
-        entry(new TemplateDefinition(EMAIL_BODY, BUNDLE_NAME, TASK_APP_NAME, TASK_JOB_FAILED), TASK_FOLDER_NAME + "jobFailedEmailBody.html"),
 
         // Vulnerability
         entry(new TemplateDefinition(DRAWER, BUNDLE_NAME, VULNERABILITY_APP_NAME, VULNERABILITY_ANY_CVE_KNOWN_EXPLOIT), VULNERABILITY_FOLDER_NAME + "anyCveKnownExploitBody.md"),
