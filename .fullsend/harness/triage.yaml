@@ -6,7 +6,7 @@
 # expression would suppress triage altogether).
 #
 # Everything else for triage lives in the agents entry in repos.yaml.
-base: https://raw.githubusercontent.com/fullsend-ai/agents/8f5ebd4ad8021d6d593e1f692e81bb22ce2549da/harness/triage.yaml#sha256=ba7c2d5949fe4e0f94e9b0120c847ef06cef7e9d632689371bf081c2506552e8
+base: https://raw.githubusercontent.com/fullsend-ai/agents/0dd8e37b7d97dad1fb011c045fcbddfbe063f36d/harness/triage.yaml#sha256=6d8756a6f9b12497450df70645d3edc87777b4e904051dba9b7274e1fc38faba
 trigger: >
     has(event.source) && event.source.system == "jira"
     && event.entity.kind == "work_item"
