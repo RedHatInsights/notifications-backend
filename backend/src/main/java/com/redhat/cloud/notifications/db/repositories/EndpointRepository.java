@@ -389,6 +389,8 @@ public class EndpointRepository {
                 "disableSslVerification = :disableSslVerification WHERE endpoint.id = :endpointId";
         String pagerDutyQuery = "UPDATE PagerDutyProperties SET severity = :severity " +
                 "WHERE endpoint.id = :endpointId";
+        String systemSubscriptionQuery = "UPDATE SystemSubscriptionProperties SET onlyAdmins = :onlyAdmins, " +
+                "groupId = :groupId, groupIds = :groupIds WHERE endpoint.id = :endpointId";
 
         int endpointRowCount = entityManager.createQuery(endpointQuery)
                 .setParameter("name", endpoint.getName())
@@ -434,6 +436,16 @@ public class EndpointRepository {
                     } else {
                         success = true;
                     }
+                    break;
+                case EMAIL_SUBSCRIPTION:
+                case DRAWER:
+                    SystemSubscriptionProperties systemProperties = endpoint.getProperties(SystemSubscriptionProperties.class);
+                    success = entityManager.createQuery(systemSubscriptionQuery)
+                            .setParameter("onlyAdmins", systemProperties.isOnlyAdmins())
+                            .setParameter("groupId", systemProperties.getGroupId())
+                            .setParameter("groupIds", systemProperties.getGroupIds())
+                            .setParameter("endpointId", endpoint.getId())
+                            .executeUpdate() > 0;
                     break;
                 default:
                     success = true;
