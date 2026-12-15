@@ -11,8 +11,88 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 import java.security.Principal;
+import java.util.Locale;
 
 public class SecurityContextUtilTest {
+
+    private static SecurityContext mockSecurityContextWithLocale(final String locale) {
+        final SecurityContext mockedSecurityContext = Mockito.mock(SecurityContext.class);
+
+        final RhIdentity identity = Mockito.mock(RhIdentity.class);
+        Mockito.when(identity.getLocale()).thenReturn(locale);
+
+        final ConsolePrincipal<?> principal = new RhIdPrincipal(identity);
+        Mockito.when(mockedSecurityContext.getUserPrincipal()).thenReturn(principal);
+
+        return mockedSecurityContext;
+    }
+
+    /**
+     * Test that a valid language tag is parsed into the matching {@link Locale}.
+     */
+    @Test
+    void testGetLocaleReturnsParsedLocale() {
+        Assertions.assertEquals(
+            Locale.FRENCH,
+            SecurityContextUtil.getLocale(mockSecurityContextWithLocale("fr")),
+            "the \"fr\" locale was not parsed into Locale.FRENCH"
+        );
+
+        Assertions.assertEquals(
+            Locale.ENGLISH,
+            SecurityContextUtil.getLocale(mockSecurityContextWithLocale("en")),
+            "the \"en\" locale was not parsed into Locale.ENGLISH"
+        );
+    }
+
+    /**
+     * Test that surrounding whitespace in the language tag is trimmed before parsing.
+     */
+    @Test
+    void testGetLocaleTrimsWhitespace() {
+        Assertions.assertEquals(
+            Locale.FRENCH,
+            SecurityContextUtil.getLocale(mockSecurityContextWithLocale("  fr  ")),
+            "the \"fr\" locale with surrounding whitespace was not parsed into Locale.FRENCH"
+        );
+    }
+
+    /**
+     * Test that a {@code null} locale defaults to English.
+     */
+    @Test
+    void testGetLocaleDefaultsToEnglishWhenNull() {
+        Assertions.assertEquals(
+            Locale.ENGLISH,
+            SecurityContextUtil.getLocale(mockSecurityContextWithLocale(null)),
+            "a null locale did not default to Locale.ENGLISH"
+        );
+    }
+
+    /**
+     * Test that a blank locale defaults to English.
+     */
+    @Test
+    void testGetLocaleDefaultsToEnglishWhenBlank() {
+        Assertions.assertEquals(
+            Locale.ENGLISH,
+            SecurityContextUtil.getLocale(mockSecurityContextWithLocale("   ")),
+            "a blank locale did not default to Locale.ENGLISH"
+        );
+    }
+
+    /**
+     * Test that an unparseable locale defaults to English.
+     */
+    @Test
+    void testGetLocaleDefaultsToEnglishWhenInvalid() {
+        Assertions.assertEquals(
+            Locale.ENGLISH,
+            SecurityContextUtil.getLocale(mockSecurityContextWithLocale("_invalid_")),
+            "an invalid locale did not default to Locale.ENGLISH"
+        );
+    }
+
     /**
      * Test that the {@link RhIdentity} is correctly extracted from a security
      * context.
