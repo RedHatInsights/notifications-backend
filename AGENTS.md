@@ -52,7 +52,7 @@ Checkstyle runs during the `validate` phase and will fail the build on violation
 - Flyway migrations follow `V1.{sequence}.0__{JIRA-KEY}_description.sql` in the `database` module.
 - REST resource classes live under `routers/handlers/{domain}/` and are named `{Domain}Resource.java`.
 - Repository classes live under `db/repositories/` and are named `{Entity}Repository.java`.
-- DTOs live under `models/dto/v1/` (or `v2/` when versioned) and use MapStruct mappers.
+- DTOs live under `models/dto/v1/` (or `v2/`, `v3/` when versioned) and use MapStruct mappers.
 
 ### API Versioning Pattern
 
