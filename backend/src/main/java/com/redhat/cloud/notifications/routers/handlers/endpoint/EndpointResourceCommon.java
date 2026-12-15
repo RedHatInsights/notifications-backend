@@ -12,6 +12,7 @@ import com.redhat.cloud.notifications.db.repositories.EndpointEventTypeRepositor
 import com.redhat.cloud.notifications.db.repositories.EndpointRepository;
 import com.redhat.cloud.notifications.db.repositories.EventTypeRepository;
 import com.redhat.cloud.notifications.db.repositories.NotificationRepository;
+import com.redhat.cloud.notifications.db.repositories.WorkspaceRepository;
 import com.redhat.cloud.notifications.models.Application;
 import com.redhat.cloud.notifications.models.BehaviorGroup;
 import com.redhat.cloud.notifications.models.Bundle;
@@ -117,6 +118,9 @@ public class EndpointResourceCommon {
 
     @Inject
     NotificationRepository notificationRepository;
+
+    @Inject
+    WorkspaceRepository workspaceRepository;
 
     @Inject
     @RestClient
@@ -385,6 +389,11 @@ public class EndpointResourceCommon {
 
         endpoint.setEventTypes(endpointEventTypeRepository.fetchAndValidateEndpointsEventTypesAssociation(eventTypes, Set.of(endpoint.getType())));
 
+        // RHCLOUD-52400: the workspace is assigned before any external side
+        // effect (Sources secrets creation) takes place, so that a failed
+        // workspace lookup does not leave dangling secrets behind.
+        assignWorkspace(endpoint, orgId);
+
         this.secretUtils.createSecretsForEndpoint(endpoint);
 
         final Endpoint createdEndpoint = this.endpointRepository.createEndpoint(endpoint);
@@ -396,6 +405,45 @@ public class EndpointResourceCommon {
 
         SecurityLog.logCrudSuccess("CREATE", "integration", createdEndpoint.getId().toString(), sec, "Created integration: " + createdEndpoint.getName());
         return createdEndpoint;
+    }
+
+    /**
+     * Automatically assigns the organization's default workspace to the given
+     * endpoint before it is persisted. See RHCLOUD-52400.
+     *
+     * This runs before any external side effect (Sources secrets creation) so
+     * that a failed workspace lookup does not leave dangling secrets behind,
+     * and so that the failure surfaces as a clean 500 error. Endpoints that
+     * reach the repository without a workspace assigned — e.g. the drawer and
+     * email subscription endpoints created through the dedicated "system"
+     * endpoints — are assigned the org's default workspace by
+     * EndpointRepository#createEndpoint instead, and system endpoints
+     * (org_id = NULL) are assigned the system workspace there.
+     *
+     * If the workspace lookup fails, the endpoint creation is aborted with an
+     * internal server error. If RBAC does not return any workspace ID — which
+     * may happen for legacy organizations — the endpoint is created without a
+     * workspace assignment; a future bootstrap run can assign it.
+     *
+     * @param endpoint the endpoint being created.
+     * @param orgId    the organization the endpoint belongs to, from the
+     *                 authenticated security context.
+     */
+    protected void assignWorkspace(final Endpoint endpoint, final String orgId) {
+        if (orgId == null) {
+            // Defensive: the public endpoint creation APIs always carry an org
+            // ID. System endpoints (org_id = NULL) are assigned the system
+            // workspace in EndpointRepository#createEndpoint instead.
+            return;
+        }
+
+        // Null when RBAC does not return any workspace ID (legacy
+        // organizations): the endpoint is then created without a workspace
+        // assignment and a future bootstrap run can assign it.
+        endpoint.setWorkspace(workspaceRepository.getOrCreateOrgWorkspace(orgId));
+        if (endpoint.getWorkspace() != null) {
+            Log.debugf("[org_id: %s][workspace_id: %s] Assigned default workspace to new integration", orgId, endpoint.getWorkspace().getId());
+        }
     }
 
     protected void checkSlackChannel(CamelProperties camelProperties, CamelProperties previousCamelProperties) {

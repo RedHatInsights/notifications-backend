@@ -70,6 +70,12 @@ public class DbCleaner {
         for (Class<?> entity : ENTITIES) {
             entityManager.createQuery("DELETE FROM " + entity.getSimpleName()).executeUpdate();
         }
+        /*
+         * Clean the org workspaces that the endpoint creation flows assign (RHCLOUD-52400). The
+         * system workspace (org_id IS NULL) is kept because it is created by migration V1.143.0
+         * and several tests expect it to exist.
+         */
+        entityManager.createQuery("DELETE FROM Workspace w WHERE w.orgId IS NOT NULL").executeUpdate();
         // Delete non-DEFAULT IntegrationTemplates (test-created ones)
         entityManager.createQuery("DELETE FROM IntegrationTemplate it WHERE it.templateKind IS NULL OR it.templateKind != :default")
             .setParameter("default", IntegrationTemplate.TemplateKind.DEFAULT).executeUpdate();

@@ -16,6 +16,7 @@ import jakarta.persistence.TypedQuery;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
@@ -44,6 +45,9 @@ public class EndpointRepositoryTest {
 
     @Inject
     EndpointRepository endpointRepository;
+
+    @Inject
+    WorkspaceRepository workspaceRepository;
 
     @Test
     void shouldSortCorrectly() {
@@ -381,5 +385,29 @@ public class EndpointRepositoryTest {
         assertEquals(1, endpoints.size());
         Assertions.assertNotNull(endpoints.getFirst().getProperties(SystemSubscriptionProperties.class));
         Assertions.assertTrue(endpoints.getFirst().getProperties(SystemSubscriptionProperties.class).isOnlyAdmins());
+    }
+
+    /**
+     * RHCLOUD-52400: system endpoints (org_id = NULL) are assigned the system
+     * workspace when they are created, and org-scoped endpoints are assigned
+     * the org's default workspace.
+     */
+    @Test
+    void createEndpointAssignsSystemWorkspaceToSystemEndpoints() {
+        SystemSubscriptionProperties props = new SystemSubscriptionProperties();
+
+        // System endpoint (org_id = NULL): assigned the system workspace.
+        Endpoint systemEndpoint = endpointRepository.createSystemSubscriptionEndpoint(null, null, props, EndpointType.EMAIL_SUBSCRIPTION, "system endpoint with workspace");
+        Assertions.assertNotNull(systemEndpoint.getWorkspace(), "System endpoints should be assigned the system workspace on creation");
+        assertEquals(workspaceRepository.getSystemWorkspace().getId(), systemEndpoint.getWorkspace().getId());
+
+        // Org-scoped endpoint: assigned the org's default workspace. The
+        // workspace lookup is disabled in tests, so the workspace ID is the
+        // deterministic UUID generated from the org ID.
+        String orgId = "org-ep-with-workspace";
+        Endpoint orgEndpoint = endpointRepository.createSystemSubscriptionEndpoint(DEFAULT_ACCOUNT_ID, orgId, props, EndpointType.EMAIL_SUBSCRIPTION, "org endpoint with workspace");
+        Assertions.assertNotNull(orgEndpoint.getWorkspace(), "Org-scoped endpoints should be assigned the org's default workspace on creation");
+        UUID expectedWorkspaceId = UUID.nameUUIDFromBytes(("workspace-for-" + orgId).getBytes(StandardCharsets.UTF_8));
+        assertEquals(expectedWorkspaceId, orgEndpoint.getWorkspace().getId());
     }
 }

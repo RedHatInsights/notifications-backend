@@ -1,11 +1,14 @@
 package com.redhat.cloud.notifications.db.repositories;
 
+import com.redhat.cloud.notifications.auth.rbac.workspace.WorkspaceUtils;
 import com.redhat.cloud.notifications.models.Workspace;
 import io.quarkus.logging.Log;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
+import jakarta.ws.rs.InternalServerErrorException;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.util.List;
 import java.util.UUID;
@@ -31,6 +34,21 @@ public class WorkspaceRepository {
 
     @Inject
     EntityManager entityManager;
+
+    @Inject
+    WorkspaceUtils workspaceUtils;
+
+    /**
+     * When false, org-scoped endpoints are created without a workspace
+     * assignment and no RBAC workspace lookup is performed. This is meant for
+     * environments where the workspaces are not available or not supported
+     * yet. The workspace bootstrap remains available to assign workspaces
+     * explicitly. The system workspace assignment (org_id IS NULL endpoints)
+     * is not affected by this flag: it does not depend on RBAC and mirrors
+     * what migration V1.143.0 and the bootstrap already do.
+     */
+    @ConfigProperty(name = "notifications.workspace.auto-assign.enabled", defaultValue = "false")
+    boolean workspaceAutoAssignEnabled;
 
     /**
      * Create or get existing workspace by UUID for a specific org.
@@ -101,6 +119,80 @@ public class WorkspaceRepository {
 
         Log.debugf("System workspace: id=%s", workspace.getId());
         return workspace;
+    }
+
+    /**
+     * Get the system workspace (org_id IS NULL), creating it if it does not
+     * exist. Unlike {@link #getSystemWorkspace()}, this method is self-healing
+     * and never throws when the workspace is missing: it recreates it the same
+     * way the workspace bootstrap does.
+     *
+     * Used when system endpoints (org_id IS NULL) are created, so that they
+     * are assigned to the system workspace right away. See RHCLOUD-52400.
+     *
+     * @return the system workspace
+     */
+    @Transactional
+    public Workspace getOrCreateSystemWorkspace() {
+        Workspace workspace = entityManager.find(Workspace.class, SYSTEM_WORKSPACE_ID);
+        if (workspace == null) {
+            // Mirrors the INSERT from migration V1.143.0. The ON CONFLICT DO
+            // NOTHING clause makes this safe under concurrency.
+            createSystemWorkspace();
+            workspace = entityManager.find(Workspace.class, SYSTEM_WORKSPACE_ID);
+        }
+        if (workspace == null) {
+            throw new IllegalStateException(
+                "System workspace not found after creation attempt: id=" + SYSTEM_WORKSPACE_ID
+            );
+        }
+        return workspace;
+    }
+
+    /**
+     * Resolves the organization's default workspace, creating its record if it
+     * does not exist yet. See RHCLOUD-52400.
+     *
+     * When the workspace auto-assignment is disabled
+     * (notifications.workspace.auto-assign.enabled=false), no RBAC lookup is
+     * performed and null is returned: the callers then create the endpoints
+     * without a workspace assignment, exactly as they did before the
+     * workspace feature was introduced.
+     *
+     * If the workspace lookup from RBAC fails, an internal server error is
+     * thrown. If RBAC does not return any workspace ID — which may happen for
+     * legacy organizations — null is returned after logging a warning; the
+     * caller should then proceed without a workspace assignment and a future
+     * bootstrap run can assign it.
+     *
+     * @param orgId the organization to resolve the default workspace from.
+     * @return the organization's default workspace, or null when the
+     *         auto-assignment is disabled or RBAC does not return any
+     *         workspace ID for the org.
+     */
+    public Workspace getOrCreateOrgWorkspace(String orgId) {
+        if (!workspaceAutoAssignEnabled) {
+            Log.debugf("[org_id: %s] Workspace auto-assignment is disabled (notifications.workspace.auto-assign.enabled=false)", orgId);
+            return null;
+        }
+
+        final UUID workspaceId;
+        try {
+            workspaceId = workspaceUtils.getDefaultWorkspaceId(orgId);
+        } catch (final Exception e) {
+            throw new InternalServerErrorException("Failed to create the integration: the default workspace lookup from RBAC failed", e);
+        }
+
+        if (workspaceId == null) {
+            Log.warnf("[org_id: %s] No default workspace ID was returned by RBAC; proceeding without a workspace assignment", orgId);
+            return null;
+        }
+
+        try {
+            return createOrGetWorkspace(workspaceId, orgId);
+        } catch (final Exception e) {
+            throw new InternalServerErrorException("Failed to create the integration: the workspace record could not be created", e);
+        }
     }
 
     /**
