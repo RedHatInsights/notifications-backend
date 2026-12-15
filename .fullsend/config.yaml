@@ -8,7 +8,7 @@ tracker:
         allowed_targets: {}
         poll:
             enabled: true
-            query: labels = "repo:RedHatInsights/notifications-backend" AND statusCategory != Done ORDER BY updated DESC
+            query: labels = "repo:RedHatInsights/notifications-backend" AND statusCategory != Done
 runtime: pi
 roles:
     - triage
