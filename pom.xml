@@ -91,6 +91,7 @@
         <sonar.coverage.jacoco.xmlReportPaths>target/jacoco-report/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 
         <jandex-maven-plugin.version>3.6.1</jandex-maven-plugin.version>
+        <guava.version>33.7.2-android</guava.version>
 
     </properties>
 
@@ -102,6 +103,12 @@
                 <version>${quarkus.platform.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <!-- GHSA-xxph-c9ww-hj94: override guava to fix CVE. Removable once Quarkus BOM ships guava >= 33.7.2 -->
+            <dependency>
+                <groupId>com.google.guava</groupId>
+                <artifactId>guava</artifactId>
+                <version>${guava.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
