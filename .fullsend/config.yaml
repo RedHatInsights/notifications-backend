@@ -26,6 +26,9 @@ agents:
                 runner:
                     TRIAGE_AUTO_CODE: "off"
                     TRIAGE_AUTO_CODE_CATEGORIES: ""
+                    JIRA_DUPLICATE_TRANSITION: "Closed"
+                    JIRA_NOT_PLANNED_TRANSITION: "Closed"
+                    JIRA_SPLIT_TRANSITION: "Closed"
                 sandbox:
                     TRIAGE_AUTO_CODE: "off"
                     TRIAGE_AUTO_CODE_CATEGORIES: ""
@@ -36,6 +39,8 @@ agents:
         env:
             runner:
                 GITHUB_SIGNED_COMMITS: "true"
+                CODE_JIRA_STARTED_TRANSITION: "In Progress"
+                CODE_JIRA_PR_READY_TRANSITION: "Code Review"
     - name: review
       model: google-vertex/gemini-3.8-flash
       trigger: |-
