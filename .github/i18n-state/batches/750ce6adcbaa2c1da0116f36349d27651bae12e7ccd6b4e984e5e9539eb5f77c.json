@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "key": "750ce6adcbaa2c1da0116f36349d27651bae12e7ccd6b4e984e5e9539eb5f77c",
-  "phase": "ready",
+  "phase": "cancelled",
   "repository": "RedHatInsights/notifications-backend",
   "baseRef": "master",
   "sourceCommit": "481a403c0f5802036befcfc5c85180f11314012c",
@@ -33,7 +33,7 @@
     {
       "uid": "IShlVXf1i0BzfAsgmLZj19",
       "innerId": "77",
-      "status": "NEW",
+      "status": "CANCELLED",
       "providers": [],
       "sourceLang": "en_us",
       "targetLang": "fr",
@@ -83,5 +83,6 @@
       "phase": "pending"
     }
   },
-  "importAsyncRequestId": "1955443624"
+  "importAsyncRequestId": "1955443624",
+  "failureReason": "All final-step Phrase jobs were cancelled; the next sync submits the latest source"
 }
