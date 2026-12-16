@@ -2113,7 +2113,7 @@ public class EndpointResourceTest extends DbIsolatedTest {
         ep.setProperties(requestProps);
 
         // CREATE with multiple group ids.
-        Set<UUID> multipleGroupIds = Set.of(UUID.randomUUID(), UUID.randomUUID());
+        Set<UUID> multipleGroupIds = stubValidGroups(identityHeaderValue, 2);
         requestProps.setGroupIds(multipleGroupIds);
 
         Response createResponse = given()
@@ -2132,7 +2132,7 @@ public class EndpointResourceTest extends DbIsolatedTest {
         assertPersistedGroupIds(identityHeader, endpointId, multipleGroupIds);
 
         // UPDATE to a single group id.
-        Set<UUID> singleGroupId = Set.of(UUID.randomUUID());
+        Set<UUID> singleGroupId = stubValidGroups(identityHeaderValue, 1);
         requestProps.setGroupIds(singleGroupId);
         given()
             .header(identityHeader)
@@ -2146,7 +2146,7 @@ public class EndpointResourceTest extends DbIsolatedTest {
         assertPersistedGroupIds(identityHeader, endpointId, singleGroupId);
 
         // UPDATE back to a different set of multiple group ids.
-        Set<UUID> updatedMultipleGroupIds = Set.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+        Set<UUID> updatedMultipleGroupIds = stubValidGroups(identityHeaderValue, 3);
         requestProps.setGroupIds(updatedMultipleGroupIds);
         given()
             .header(identityHeader)
@@ -2175,6 +2175,91 @@ public class EndpointResourceTest extends DbIsolatedTest {
         assertInstanceOf(SystemSubscriptionPropertiesDTO.class, endpointDto.getProperties());
         SystemSubscriptionPropertiesDTO properties = (SystemSubscriptionPropertiesDTO) endpointDto.getProperties();
         assertEquals(expectedGroupIds, properties.getGroupIds());
+    }
+
+    /**
+     * Generates {@code count} random group ids and registers each one as a valid
+     * (existing) RBAC group for the given identity.
+     */
+    private static Set<UUID> stubValidGroups(String identityHeaderValue, int count) {
+        Set<UUID> groupIds = new HashSet<>();
+        for (int i = 0; i < count; i++) {
+            UUID groupId = UUID.randomUUID();
+            MockServerConfig.addGroupResponse(identityHeaderValue, groupId.toString(), HttpStatus.SC_OK);
+            groupIds.add(groupId);
+        }
+        return groupIds;
+    }
+
+    /**
+     * Verifies that every group id in {@code group_ids} is validated against RBAC: if any of
+     * them does not exist, the whole request is rejected with a bad request.
+     */
+    @ParameterizedTest
+    @EnumSource(value = EndpointType.class, names = {"EMAIL_SUBSCRIPTION", "DRAWER"})
+    void testSystemSubscriptionEndpointGroupIdsAreValidated(EndpointType endpointType) {
+        String identityHeaderValue = TestHelpers.encodeRHIdentityInfo(DEFAULT_ACCOUNT_ID, DEFAULT_ORG_ID, DEFAULT_USER);
+        Header identityHeader = TestHelpers.createRHIdentityHeader(identityHeaderValue);
+        MockServerConfig.addMockRbacAccess(identityHeaderValue, FULL_ACCESS);
+
+        SystemSubscriptionProperties requestProps = new SystemSubscriptionProperties();
+
+        Endpoint ep = new Endpoint();
+        ep.setType(endpointType);
+        ep.setName("Endpoint invalid group ids: " + endpointType.name());
+        ep.setDescription("Subscribe!");
+        ep.setEnabled(true);
+        ep.setProperties(requestProps);
+
+        // A mix of one valid group and one unknown group must be rejected.
+        UUID validGroupId = UUID.randomUUID();
+        UUID unknownGroupId = UUID.randomUUID();
+        MockServerConfig.addGroupResponse(identityHeaderValue, validGroupId.toString(), HttpStatus.SC_OK);
+        MockServerConfig.addGroupResponse(identityHeaderValue, unknownGroupId.toString(), HttpStatus.SC_NOT_FOUND);
+
+        requestProps.setGroupIds(Set.of(validGroupId, unknownGroupId));
+
+        given()
+            .header(identityHeader)
+            .when()
+            .contentType(JSON)
+            .body(endpointMapper.toDTO(ep))
+            .post("/endpoints")
+            .then()
+            .statusCode(HttpStatus.SC_BAD_REQUEST);
+    }
+
+    /**
+     * Verifies that {@code group_ids} cannot be combined with {@code only_admins}: the two options
+     * are mutually exclusive and specifying both must be rejected with a bad request.
+     */
+    @ParameterizedTest
+    @EnumSource(value = EndpointType.class, names = {"EMAIL_SUBSCRIPTION", "DRAWER"})
+    void testSystemSubscriptionEndpointGroupIdsAndOnlyAdminsAreMutuallyExclusive(EndpointType endpointType) {
+        String identityHeaderValue = TestHelpers.encodeRHIdentityInfo(DEFAULT_ACCOUNT_ID, DEFAULT_ORG_ID, DEFAULT_USER);
+        Header identityHeader = TestHelpers.createRHIdentityHeader(identityHeaderValue);
+        MockServerConfig.addMockRbacAccess(identityHeaderValue, FULL_ACCESS);
+
+        SystemSubscriptionProperties requestProps = new SystemSubscriptionProperties();
+
+        Endpoint ep = new Endpoint();
+        ep.setType(endpointType);
+        ep.setName("Endpoint group ids and only admins: " + endpointType.name());
+        ep.setDescription("Subscribe!");
+        ep.setEnabled(true);
+        ep.setProperties(requestProps);
+
+        requestProps.setGroupIds(stubValidGroups(identityHeaderValue, 2));
+        requestProps.setOnlyAdmins(true);
+
+        given()
+            .header(identityHeader)
+            .when()
+            .contentType(JSON)
+            .body(endpointMapper.toDTO(ep))
+            .post("/endpoints")
+            .then()
+            .statusCode(HttpStatus.SC_BAD_REQUEST);
     }
 
     @ParameterizedTest
