@@ -82,6 +82,10 @@ public class EventRepositoryDrawerTest extends DbIsolatedTest {
     void setUp() {
         // Enable RBAC so ConsoleIdentityProvider doesn't build principal with all privileges
         Mockito.when(backendConfig.isRBACEnabled()).thenReturn(true);
+        // Any org ID without an explicit stub below gets a deterministic workspace
+        // ID because endpoint creation now auto-populates the workspace.
+        when(workspaceUtils.getDefaultWorkspaceId(anyString()))
+            .thenAnswer(invocation -> KesselTestHelper.getDeterministicWorkspaceId(invocation.getArgument(0)));
         when(workspaceUtils.getDefaultWorkspaceId(DEFAULT_ORG_ID)).thenReturn(KesselTestHelper.RBAC_DEFAULT_WORKSPACE_ID);
 
         // Default: deny all Kessel permissions (tests will override as needed)

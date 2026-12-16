@@ -70,6 +70,10 @@ public class DbCleaner {
         for (Class<?> entity : ENTITIES) {
             entityManager.createQuery("DELETE FROM " + entity.getSimpleName()).executeUpdate();
         }
+        // Delete test-created workspaces so that each test resolves the org's
+        // default workspace from scratch. The system workspace (orgId IS NULL,
+        // created by migration V1.143.0) is kept.
+        entityManager.createQuery("DELETE FROM Workspace w WHERE w.orgId IS NOT NULL").executeUpdate();
         // Delete non-DEFAULT IntegrationTemplates (test-created ones)
         entityManager.createQuery("DELETE FROM IntegrationTemplate it WHERE it.templateKind IS NULL OR it.templateKind != :default")
             .setParameter("default", IntegrationTemplate.TemplateKind.DEFAULT).executeUpdate();

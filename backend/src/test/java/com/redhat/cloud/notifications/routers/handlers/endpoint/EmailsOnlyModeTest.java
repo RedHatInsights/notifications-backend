@@ -66,6 +66,10 @@ public class EmailsOnlyModeTest extends DbIsolatedTest {
 
     @BeforeEach
     void beforeEach() {
+        // Any org ID without an explicit stub below gets a deterministic workspace
+        // ID because endpoint creation now auto-populates the workspace.
+        when(workspaceUtils.getDefaultWorkspaceId(anyString()))
+            .thenAnswer(invocation -> KesselTestHelper.getDeterministicWorkspaceId(invocation.getArgument(0)));
         when(workspaceUtils.getDefaultWorkspaceId(DEFAULT_ORG_ID)).thenReturn(KesselTestHelper.RBAC_DEFAULT_WORKSPACE_ID);
     }
 

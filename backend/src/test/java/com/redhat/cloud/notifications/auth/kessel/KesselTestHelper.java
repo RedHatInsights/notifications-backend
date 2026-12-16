@@ -14,6 +14,7 @@ import org.project_kessel.api.inventory.v1beta2.ReporterReference;
 import org.project_kessel.api.inventory.v1beta2.ResourceReference;
 import org.project_kessel.api.inventory.v1beta2.SubjectReference;
 
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import static com.redhat.cloud.notifications.TestConstants.DEFAULT_ORG_ID;
@@ -36,6 +37,17 @@ public class KesselTestHelper {
      * method will return no matter what workspace is passed to it. The re
      */
     public static final UUID RBAC_DEFAULT_WORKSPACE_ID = UUID.randomUUID();
+
+    /**
+     * Mirrors the behavior of {@link WorkspaceUtils#getDefaultWorkspaceId(String)}
+     * when the RBAC workspace lookup is disabled: a deterministic UUID derived
+     * from the org ID. Test classes that mock {@link WorkspaceUtils} should use
+     * this as a catch-all stub for org IDs that have no explicit stub, so that
+     * endpoint creation — which auto-populates the workspace — keeps working.
+     */
+    public static UUID getDeterministicWorkspaceId(String orgId) {
+        return UUID.nameUUIDFromBytes(("workspace-for-" + orgId).getBytes(StandardCharsets.UTF_8));
+    }
 
     public CheckRequest buildCheckRequest(String subjectUsername, KesselPermission permission) {
         return buildCheckRequest(DEFAULT_ORG_ID, subjectUsername, permission);
