@@ -123,7 +123,9 @@ public class EmailProcessorTest {
     private List<Endpoint> setUpStubEndpoints() {
         // Create the first properties and the first endpoint.
         final SystemSubscriptionProperties systemSubscriptionProperties = new SystemSubscriptionProperties();
-        systemSubscriptionProperties.setGroupId(UUID.randomUUID());
+        final UUID groupId1 = UUID.randomUUID();
+        systemSubscriptionProperties.setGroupId(groupId1);
+        systemSubscriptionProperties.setGroupIds(Set.of(groupId1));
         systemSubscriptionProperties.setIgnorePreferences(true);
         systemSubscriptionProperties.setOnlyAdmins(false);
 
@@ -132,7 +134,9 @@ public class EmailProcessorTest {
 
         // Create the second properties and the second endpoint.
         final SystemSubscriptionProperties systemSubscriptionProperties2 = new SystemSubscriptionProperties();
-        systemSubscriptionProperties2.setGroupId(UUID.randomUUID());
+        final UUID groupId2 = UUID.randomUUID();
+        systemSubscriptionProperties2.setGroupId(groupId2);
+        systemSubscriptionProperties2.setGroupIds(Set.of(groupId2));
         systemSubscriptionProperties2.setIgnorePreferences(true);
         systemSubscriptionProperties2.setOnlyAdmins(true);
 
@@ -309,7 +313,7 @@ public class EmailProcessorTest {
             .map(jsonRs -> {
                 final String groupUUID = jsonRs.getString("group_uuid");
 
-                return new RecipientSettings(
+                final RecipientSettings rs = new RecipientSettings(
                     jsonRs.getBoolean("admins_only"),
                     jsonRs.getBoolean("ignore_user_preferences"),
                     (groupUUID == null) ? null : UUID.fromString(groupUUID),
@@ -318,6 +322,10 @@ public class EmailProcessorTest {
                     jsonRs.getJsonArray("internal_usernames").stream().map(String.class::cast).collect(toSet()),
                     jsonRs.getJsonArray("internal_emails").stream().map(String.class::cast).collect(toSet())
                 );
+                if (jsonRs.getJsonArray("group_ids") != null) {
+                    rs.setGroupIds(jsonRs.getJsonArray("group_ids").stream().map(String.class::cast).map(UUID::fromString).collect(toSet()));
+                }
+                return rs;
             }).collect(toSet());
 
         Assertions.assertTrue(resultRecipientSettings.stream().anyMatch(RecipientSettings::isIgnoreUserPreferences), "at least one recipient setting should ignore user preferences");

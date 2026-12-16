@@ -11,7 +11,7 @@ public abstract class RecipientSettings {
 
     public abstract boolean isIgnoreUserPreferences();
 
-    public abstract UUID getGroupId();
+    public abstract Set<UUID> getGroupIds();
 
     public abstract Set<String> getUsers();
 
@@ -45,7 +45,7 @@ public abstract class RecipientSettings {
 
         RecipientSettings that = (RecipientSettings) o;
         return this.isOnlyAdmins() == that.isOnlyAdmins() && this.isIgnoreUserPreferences() == that.isIgnoreUserPreferences() &&
-                Objects.equals(this.getGroupId(), that.getGroupId()) && Objects.equals(this.getUsers(), that.getUsers()) &&
+                Objects.equals(this.getGroupIds(), that.getGroupIds()) && Objects.equals(this.getUsers(), that.getUsers()) &&
                 Objects.equals(this.getEmails(), that.getEmails()) &&
                 Objects.equals(this.getInternalUsernames(), that.getInternalUsernames()) &&
                 Objects.equals(this.getInternalEmails(), that.getInternalEmails());
@@ -53,7 +53,7 @@ public abstract class RecipientSettings {
 
     @Override
     public int hashCode() {
-        return Objects.hash(isOnlyAdmins(), isIgnoreUserPreferences(), getGroupId(), getUsers(), getEmails(),
+        return Objects.hash(isOnlyAdmins(), isIgnoreUserPreferences(), getGroupIds(), getUsers(), getEmails(),
                 getInternalUsernames(), getInternalEmails());
     }
 

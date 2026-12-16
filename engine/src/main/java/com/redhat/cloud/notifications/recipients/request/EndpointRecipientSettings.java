@@ -27,8 +27,18 @@ public class EndpointRecipientSettings extends RecipientSettings {
     }
 
     @Override
-    public UUID getGroupId() {
-        return endpoint.getProperties(SystemSubscriptionProperties.class).getGroupId();
+    public Set<UUID> getGroupIds() {
+        SystemSubscriptionProperties properties = endpoint.getProperties(SystemSubscriptionProperties.class);
+        Set<UUID> groupIds = properties.getGroupIds();
+        if (groupIds != null && !groupIds.isEmpty()) {
+            return groupIds;
+        }
+        // Fall back to the legacy single-group field. Email/drawer endpoints created or updated via the
+        // generic POST/PUT /endpoints path populate group_id without group_ids (the MapStruct mapper
+        // maps the fields one-to-one with no derivation), so reading group_ids alone would drop the
+        // group and resolve the notification to the whole org instead of the targeted group.
+        UUID groupId = properties.getGroupId();
+        return groupId == null ? Collections.emptySet() : Set.of(groupId);
     }
 
     @Override
