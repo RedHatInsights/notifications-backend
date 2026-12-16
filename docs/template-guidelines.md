@@ -95,6 +95,18 @@ Each channel has a shared layout in its `Common/` folder (`commonSlackBlocks.jso
 - **Raw output**: `{value.raw}` to skip HTML escaping (used for URLs).
 - **Safe output**: `{value.safe}` to mark trusted HTML (used in pendo messages).
 
+### Template Expression Gotchas
+
+- **`.or()` only handles missing properties, not empty strings.** The Qute `.or(fallback)` method activates only when the preceding expression resolves to `Results.NotFound` (the property is absent or undefined). If the property is present but set to an empty string `""`, `.or()` will NOT trigger — the empty string is used as-is. When a context property may be present but empty, use `{#if}` / `{#else}` instead:
+  ```html
+  {#if action.context.customer_name}
+      <strong>{action.context.customer_name}</strong>
+  {#else}
+      <strong>{action.context.customer_id}</strong>
+  {/if}
+  ```
+- **`.or()` is appropriate when a property is guaranteed non-empty or truly optional.** Event context properties documented as mandatory in the notification pipeline (see [Context Property Contracts](#context-property-contracts) / issue #5108 for the invariant) can safely use `.or()` as a defensive fallback because they are never empty — only absent in error scenarios.
+
 ## Template Extension Classes
 
 Extensions are in `com.redhat.cloud.notifications.qute.templates.extensions` and are auto-discovered by Qute via the `@TemplateExtension` annotation.
