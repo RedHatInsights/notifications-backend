@@ -75,7 +75,7 @@ All endpoints (integrations) are associated with a workspace for RBAC tenant iso
 
 **Workspace Entity**: Located in `common/src/main/java/com/redhat/cloud/notifications/models/Workspace.java`. Each workspace has a UUID (from RBAC) and an org_id. System workspaces (for platform integrations) have `org_id = NULL`.
 
-**Endpoint-Workspace Relationship**: The `Endpoint` entity has a `@ManyToOne workspace` relationship. New endpoints are created with `workspace_id = NULL`. Workspace assignment happens via the bootstrap process or future automated assignment logic. The `workspace_id` column in the `endpoints` table is indexed for query performance.
+**Endpoint-Workspace Relationship**: The `Endpoint` entity has a `@ManyToOne workspace` relationship. New endpoints are automatically assigned a workspace during creation via `WorkspaceRepository.createOrGetDefaultWorkspace(orgId)`. The `workspace_id` column in the `endpoints` table is indexed for query performance.
 
 **Workspace Lookup Convention**: `WorkspaceRepository.createOrGetDefaultWorkspace(orgId)` is the canonical method for assigning a workspace to an endpoint. It checks the local DB first via `findWorkspaceByOrgId()` before calling the external RBAC service (via `WorkspaceUtils.getDefaultWorkspaceId(orgId)`), and creates a workspace record if none exists. New code that needs a workspace should use this method rather than calling `WorkspaceUtils.getDefaultWorkspaceId()` directly, to avoid unnecessary RBAC calls.
 
