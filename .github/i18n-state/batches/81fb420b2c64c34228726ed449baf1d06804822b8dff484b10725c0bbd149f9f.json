@@ -2,7 +2,7 @@
   "schema": 1,
   "key": "81fb420b2c64c34228726ed449baf1d06804822b8dff484b10725c0bbd149f9f",
   "attempt": 1,
-  "phase": "creating",
+  "phase": "importing",
   "repository": "RedHatInsights/notifications-backend",
   "baseRef": "master",
   "sourceCommit": "481a403c0f5802036befcfc5c85180f11314012c",
@@ -30,12 +30,38 @@
     }
   },
   "createdAt": "2026-12-16T16:13:18.648Z",
-  "jobs": [],
+  "jobs": [
+    {
+      "uid": "r4S0TBcbjlN034LBlbz6n4",
+      "status": "NEW",
+      "providers": [],
+      "targetLang": "fr",
+      "workflowLevel": 1,
+      "workflowStep": {
+        "name": "Translation",
+        "id": "225677",
+        "uid": "Vm1j1nqsDSxM343cSZb17g",
+        "order": 10,
+        "lqaEnabled": true
+      },
+      "filename": "notifications-backend.integrations.en.properties",
+      "fullFilename": "notifications-backend.integrations.en.properties",
+      "dateDue": null,
+      "dateCreated": "2026-12-16T16:13:25+0000",
+      "updateSourceDate": null,
+      "imported": false,
+      "jobAssignedEmailTemplate": null,
+      "notificationIntervalInMinutes": 0,
+      "continuous": false,
+      "sourceFileUid": "KJ30JM1yNHBXkkEQgO2iF5"
+    }
+  ],
   "warningCount": 0,
   "retryParentBatchKey": "750ce6adcbaa2c1da0116f36349d27651bae12e7ccd6b4e984e5e9539eb5f77c",
   "locales": {
     "fr": {
       "phase": "pending"
     }
-  }
+  },
+  "importAsyncRequestId": "1955521319"
 }
