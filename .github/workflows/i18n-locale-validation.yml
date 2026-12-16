@@ -1,0 +1,26 @@
+name: Validate locale catalogs
+
+# Validates the Qute message-bundle .properties catalogs (source + translated
+# locales) wired to the Phrase TMS pipeline (Jira RHCLOUD-52563).
+#
+# Pinned to the i18n-tooling commit that ships the built-in `qute-properties`
+# catalog adapter (merged in RedHatInsights/i18n-tooling#84). Keep this in sync
+# with the tooling SHA the hub's sync-consumer.yml pins.
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/i18n-locale-validation.yml
+      - .github/i18n/**
+      - common-template/src/main/resources/messages/**
+
+permissions: {}
+
+jobs:
+  validate:
+    uses: RedHatInsights/i18n-tooling/.github/workflows/i18n-validate.yml@c0c2dd89a27e1790b58d2d6cc11042d0d8dbe256 # i18n-tooling main @ #84 (qute-properties adapter)
+    with:
+      catalog-only: true
+      validation-config: .github/i18n/catalog-validation.json
+    permissions:
+      contents: read

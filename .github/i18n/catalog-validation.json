@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "checks": [
+    {
+      "source": {
+        "path": "common-template/src/main/resources/messages/integrations.properties",
+        "adapter": "qute-properties",
+        "locale": "en"
+      },
+      "targets": [
+        {
+          "path": "common-template/src/main/resources/messages/integrations_fr.properties",
+          "adapter": "qute-properties",
+          "locale": "fr"
+        }
+      ]
+    }
+  ]
+}
