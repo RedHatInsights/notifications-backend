@@ -3,7 +3,7 @@
 Wires this repository's Quarkus Qute message-bundle `.properties` files to the
 Phrase TMS translation workflow through the central
 [`RedHatInsights/i18n-hub`](https://github.com/RedHatInsights/i18n-hub) in hub
-mode. Full design and rationale: [`docs/i18n-phrase-pipeline.md`](../../docs/i18n-phrase-pipeline.md).
+mode. Full design and rationale are tracked under Jira RHCLOUD-52563.
 
 Design N (native `.properties` end to end, no ICU, shared `hcc-ui` Phrase
 project). Pilot scope: the `integrations` bundle, French only.
@@ -12,7 +12,7 @@ project). Pilot scope: the `integrations` bundle, French only.
 
 | File | Purpose |
 |---|---|
-| `phrase-tms-integrations.json` | Phrase TMS config for the `integrations` bundle. Uses the `hcc-ui` preset (shared project) with the `java-properties` adapter and `fr` target. |
+| `phrase-tms-integrations.json` | Phrase TMS config for the `integrations` bundle. Uses the `hcc-ui` preset (shared project) with the `qute-properties` adapter and `fr` target. The preset pins `formatjs-json` on both source and target, so both `sourceCatalog.adapter` and `targetAdapter` are set explicitly to `qute-properties`. |
 | `catalog-validation.json` | `validate-ci` config: parity check (keys + `{placeholders}`) between the source and `_fr` catalogs. |
 | `../workflows/i18n-locale-validation.yml` | PR workflow calling the hub's reusable `i18n-validate.yml`. |
 
@@ -22,9 +22,10 @@ Runtime state written by the pipeline (do not hand-edit): batch records on the
 
 ## Remaining steps to go live (external — blocked on upstream)
 
-1. **Tooling adapter merges.** `java-properties` built-in adapter in
-   `RedHatInsights/i18n-tooling` (RHCLOUD-52563). Until merged, the adapter
-   referenced by these configs does not exist.
+1. **Tooling adapter merges.** The built-in `.properties` adapters in
+   `RedHatInsights/i18n-tooling` (RHCLOUD-52563) — `java-properties` (ICU) and
+   `qute-properties` (Qute, used here). Until merged, the adapter referenced by
+   these configs does not exist.
 2. **Hub `phraseFile` change merges.** `.properties` phraseFile allowed in
    `RedHatInsights/i18n-hub` (RHCLOUD-52563).
 3. **Hub re-pins tooling** past `341ba9f` to a SHA that includes step 1, then

@@ -8,11 +8,11 @@
   "sourceCatalog": {
     "path": "common-template/src/main/resources/messages/integrations.properties",
     "filename": "notifications-backend.integrations.en.properties",
-    "adapter": "java-properties",
+    "adapter": "qute-properties",
     "locale": "en",
     "useProjectFileImportSettings": true
   },
-  "targetAdapter": "java-properties",
+  "targetAdapter": "qute-properties",
   "targetOutputPath": "common-template/src/main/resources/messages/integrations_{locale}.properties",
   "completionPolicy": {
     "default": "per-locale"
