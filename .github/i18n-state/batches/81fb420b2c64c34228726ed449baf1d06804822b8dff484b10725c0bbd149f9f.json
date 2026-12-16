@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "key": "81fb420b2c64c34228726ed449baf1d06804822b8dff484b10725c0bbd149f9f",
+  "attempt": 1,
+  "phase": "creating",
+  "repository": "RedHatInsights/notifications-backend",
+  "baseRef": "master",
+  "sourceCommit": "481a403c0f5802036befcfc5c85180f11314012c",
+  "sourceDigest": "4ba3a3cbdc23332e219f26b9920d84b153751d551a28ccc46e84960c70adcf97",
+  "config": {
+    "projectUid": "LFsYhKphLpXQ0WWa47VZ19",
+    "region": "eu",
+    "sourceCatalog": {
+      "path": "common-template/src/main/resources/messages/integrations.properties",
+      "filename": "notifications-backend.integrations.en.properties",
+      "adapter": "qute-properties",
+      "locale": "en",
+      "useProjectFileImportSettings": true
+    },
+    "targetAdapter": "qute-properties",
+    "targetLocales": [
+      {
+        "phraseLocale": "fr",
+        "repositoryLocale": "fr",
+        "outputPath": "common-template/src/main/resources/messages/integrations_fr.properties"
+      }
+    ],
+    "completionPolicy": {
+      "default": "per-locale"
+    }
+  },
+  "createdAt": "2026-12-16T16:13:18.648Z",
+  "jobs": [],
+  "warningCount": 0,
+  "retryParentBatchKey": "750ce6adcbaa2c1da0116f36349d27651bae12e7ccd6b4e984e5e9539eb5f77c",
+  "locales": {
+    "fr": {
+      "phase": "pending"
+    }
+  }
+}
