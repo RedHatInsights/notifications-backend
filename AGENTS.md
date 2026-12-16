@@ -75,7 +75,9 @@ All endpoints (integrations) are associated with a workspace for RBAC tenant iso
 
 **Workspace Entity**: Located in `common/src/main/java/com/redhat/cloud/notifications/models/Workspace.java`. Each workspace has a UUID (from RBAC) and an org_id. System workspaces (for platform integrations) have `org_id = NULL`.
 
-**Endpoint-Workspace Relationship**: The `Endpoint` entity has a `@ManyToOne workspace` relationship. New endpoints are created with `workspace_id = NULL`. Workspace assignment happens via the bootstrap process or future automated assignment logic. The `workspace_id` column in the `endpoints` table is indexed for query performance.
+**Endpoint-Workspace Relationship**: The `Endpoint` entity has a `@ManyToOne workspace` relationship. New endpoints are automatically assigned a workspace during creation via `WorkspaceRepository.createOrGetDefaultWorkspace(orgId)`. The `workspace_id` column in the `endpoints` table is indexed for query performance.
+
+**Workspace Lookup Convention**: `WorkspaceRepository.createOrGetDefaultWorkspace(orgId)` is the canonical method for assigning a workspace to an endpoint. It checks the local DB first via `findWorkspaceByOrgId()` before calling the external RBAC service (via `WorkspaceUtils.getDefaultWorkspaceId(orgId)`), and creates a workspace record if none exists. New code that needs a workspace should use this method rather than calling `WorkspaceUtils.getDefaultWorkspaceId()` directly, to avoid unnecessary RBAC calls.
 
 **Bootstrap Process**: For endpoints without workspace assignments, use the internal admin endpoint:
 ```bash
@@ -97,7 +99,19 @@ rbac.workspace-lookup.enabled=false
 
 This generates workspace UUIDs using `UUID.nameUUIDFromBytes("workspace-for-" + orgId)`, providing consistent test data without external dependencies. This setting only affects workspace lookups and does not impact other RBAC functionality.
 
+**Test Workspace Stubs**:
+
+Because endpoint creation now auto-populates the workspace (calling `WorkspaceUtils.getDefaultWorkspaceId` under the hood), test classes that create endpoints must add a catch-all Mockito stub:
+```java
+when(workspaceUtils.getDefaultWorkspaceId(anyString()))
+    .thenAnswer(invocation -> KesselTestHelper.getDeterministicWorkspaceId(invocation.getArgument(0)));
+```
+
+Place this before any org-specific stubs in `@BeforeEach`. See `KesselTestHelper.getDeterministicWorkspaceId` for the deterministic UUID derivation.
+
 **WorkspaceRepository**: Located in `backend/src/main/java/com/redhat/cloud/notifications/db/repositories/WorkspaceRepository.java`. Provides methods for:
+- `createOrGetDefaultWorkspace(String)` - Canonical workspace lookup/assignment: checks local DB first (`findWorkspaceByOrgId`), queries RBAC only if no local record exists, and creates/returns the workspace
+- `findWorkspaceByOrgId(String)` - Checks local DB for an existing org workspace record
 - `createOrGetWorkspace(UUID, String)` - Idempotent workspace creation for org workspaces
 - `getSystemWorkspace()` - Fetches system workspace (created by migration V1.143.0)
 - `getOrgIdsNeedingWorkspaceAssignment()` - Returns orgs with unassigned endpoints
