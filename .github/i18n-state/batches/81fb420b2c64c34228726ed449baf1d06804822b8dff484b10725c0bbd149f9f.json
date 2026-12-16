@@ -2,7 +2,7 @@
   "schema": 1,
   "key": "81fb420b2c64c34228726ed449baf1d06804822b8dff484b10725c0bbd149f9f",
   "attempt": 1,
-  "phase": "importing",
+  "phase": "ready",
   "repository": "RedHatInsights/notifications-backend",
   "baseRef": "master",
   "sourceCommit": "481a403c0f5802036befcfc5c85180f11314012c",
@@ -33,27 +33,49 @@
   "jobs": [
     {
       "uid": "r4S0TBcbjlN034LBlbz6n4",
+      "innerId": "78",
       "status": "NEW",
       "providers": [],
+      "sourceLang": "en_us",
       "targetLang": "fr",
       "workflowLevel": 1,
       "workflowStep": {
         "name": "Translation",
         "id": "225677",
-        "uid": "Vm1j1nqsDSxM343cSZb17g",
         "order": 10,
-        "lqaEnabled": true
+        "workflowLevel": 1
       },
       "filename": "notifications-backend.integrations.en.properties",
       "fullFilename": "notifications-backend.integrations.en.properties",
       "dateDue": null,
-      "dateCreated": "2026-12-16T16:13:25+0000",
+      "wordsCount": 76,
+      "beginIndex": 0,
+      "endIndex": 9,
+      "isParentJobSplit": false,
       "updateSourceDate": null,
-      "imported": false,
-      "jobAssignedEmailTemplate": null,
-      "notificationIntervalInMinutes": 0,
+      "updateTargetDate": null,
+      "dateCreated": "2026-12-16T16:13:25+0000",
+      "jobReference": {
+        "uid": "KQCrQgUFMqFReNivy6bOn3",
+        "filename": "notifications-backend.integrations.en.properties",
+        "fullFilename": "notifications-backend.integrations.en.properties"
+      },
+      "project": {
+        "name": "hcc-ui",
+        "uid": "LFsYhKphLpXQ0WWa47VZ19"
+      },
+      "lastWorkflowLevel": 1,
+      "workUnit": null,
+      "importStatus": {
+        "status": "OK",
+        "errorMessage": null
+      },
+      "imported": true,
       "continuous": false,
-      "sourceFileUid": "KJ30JM1yNHBXkkEQgO2iF5"
+      "continuousJobInfo": null,
+      "originalFileDirectory": "",
+      "allWorkflowStepsSplit": true,
+      "serverTaskId": "8k3cqoPNbStFUaOq_dc11"
     }
   ],
   "warningCount": 0,
