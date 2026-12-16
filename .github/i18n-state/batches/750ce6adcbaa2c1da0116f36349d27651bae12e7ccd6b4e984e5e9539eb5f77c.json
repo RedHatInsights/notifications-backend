@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "key": "750ce6adcbaa2c1da0116f36349d27651bae12e7ccd6b4e984e5e9539eb5f77c",
-  "phase": "importing",
+  "phase": "ready",
   "repository": "RedHatInsights/notifications-backend",
   "baseRef": "master",
   "sourceCommit": "481a403c0f5802036befcfc5c85180f11314012c",
@@ -32,27 +32,49 @@
   "jobs": [
     {
       "uid": "IShlVXf1i0BzfAsgmLZj19",
+      "innerId": "77",
       "status": "NEW",
       "providers": [],
+      "sourceLang": "en_us",
       "targetLang": "fr",
       "workflowLevel": 1,
       "workflowStep": {
         "name": "Translation",
         "id": "225677",
-        "uid": "Vm1j1nqsDSxM343cSZb17g",
         "order": 10,
-        "lqaEnabled": true
+        "workflowLevel": 1
       },
       "filename": "notifications-backend.integrations.en.properties",
       "fullFilename": "notifications-backend.integrations.en.properties",
       "dateDue": null,
-      "dateCreated": "2026-12-16T15:09:07+0000",
+      "wordsCount": 81,
+      "beginIndex": 0,
+      "endIndex": 9,
+      "isParentJobSplit": false,
       "updateSourceDate": null,
-      "imported": false,
-      "jobAssignedEmailTemplate": null,
-      "notificationIntervalInMinutes": 0,
+      "updateTargetDate": null,
+      "dateCreated": "2026-12-16T15:09:07+0000",
+      "jobReference": {
+        "uid": "JNBGMFa8IkExfRhfmHLzl3",
+        "filename": "notifications-backend.integrations.en.properties",
+        "fullFilename": "notifications-backend.integrations.en.properties"
+      },
+      "project": {
+        "name": "hcc-ui",
+        "uid": "LFsYhKphLpXQ0WWa47VZ19"
+      },
+      "lastWorkflowLevel": 1,
+      "workUnit": null,
+      "importStatus": {
+        "status": "OK",
+        "errorMessage": null
+      },
+      "imported": true,
       "continuous": false,
-      "sourceFileUid": "PiXz8zhBl4Fw6psCEcSAA1"
+      "continuousJobInfo": null,
+      "originalFileDirectory": "",
+      "allWorkflowStepsSplit": true,
+      "serverTaskId": "dKueNQ6fjCZAFaOq_dc12"
     }
   ],
   "warningCount": 0,
