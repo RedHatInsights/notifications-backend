@@ -6203,9 +6203,9 @@ data:
       "targets": [
        {
         "exemplar": true,
-        "expr": "increase(aggregator_job_duration_seconds[5m])",
+        "expr": "max(max_over_time(aggregator_job_duration_seconds[15m]))",
         "hide": false,
-        "interval": "",
+        "interval": "15m",
         "legendFormat": "aggregator cron job",
         "refId": "A"
        }
@@ -6231,7 +6231,7 @@ data:
          "axisPlacement": "auto",
          "barAlignment": 0,
          "barWidthFactor": 0.6,
-         "drawStyle": "points",
+         "drawStyle": "line",
          "fillOpacity": 0,
          "gradientMode": "none",
          "hideFrom": {
@@ -6241,8 +6241,11 @@ data:
          },
          "insertNulls": false,
          "lineInterpolation": "linear",
+         "lineStyle": {
+          "fill": "solid"
+         },
          "lineWidth": 1,
-         "pointSize": 5,
+         "pointSize": 3,
          "scaleDistribution": {
           "type": "linear"
          },
@@ -6268,7 +6271,8 @@ data:
            "value": 80
           }
          ]
-        }
+        },
+        "unit": "s"
        },
        "overrides": []
       },
@@ -6300,8 +6304,9 @@ data:
          "uid": "$datasource"
         },
         "editorMode": "builder",
-        "expr": "max_over_time(aggregation_time_consumed_seconds_max[10m])",
-        "legendFormat": "{{bundle}}/{{application}}",
+        "expr": "max by (bundle) (max_over_time(aggregation_time_consumed_seconds_max[15m]))",
+        "interval": "15m",
+        "legendFormat": "{{bundle}}",
         "range": true,
         "refId": "A"
        }
@@ -6360,7 +6365,7 @@ data:
       "targets": [
        {
         "exemplar": true,
-        "expr": "aggregator_job_last_success * 1000",
+        "expr": "max(last_over_time(aggregator_job_last_success[$__range])) * 1000",
         "instant": true,
         "interval": "",
         "legendFormat": "",
@@ -10438,7 +10443,7 @@ data:
     "timezone": "",
     "title": "Notifications Dashboard",
     "uid": "KQIVyFuMk",
-    "version": 8
+    "version": 9
    }
 kind: ConfigMap
 metadata:
