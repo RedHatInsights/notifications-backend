@@ -56,7 +56,7 @@ public class SecurityContextUtil {
             return Locale.ENGLISH;
         }
 
-        Locale parsedLocale = Locale.forLanguageTag(locale.trim());
+        Locale parsedLocale = LocaleUtils.toLocale(locale.trim());
         if (parsedLocale.getLanguage().isEmpty()) {
             return Locale.ENGLISH;
         }
