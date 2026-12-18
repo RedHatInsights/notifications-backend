@@ -51,17 +51,8 @@ public class SecurityContextUtil {
      */
     public static Locale getLocale(SecurityContext securityContext) {
         RhIdPrincipal principal = (RhIdPrincipal) securityContext.getUserPrincipal();
-        String locale = principal.getLocale();
-        if (locale == null || locale.isBlank()) {
-            return Locale.ENGLISH;
-        }
 
-        Locale parsedLocale = LocaleUtils.toLocale(locale.trim());
-        if (parsedLocale.getLanguage().isEmpty()) {
-            return Locale.ENGLISH;
-        }
-
-        return parsedLocale;
+        return LocaleUtils.toLocale(principal.getLocale().trim());
     }
 
     public static Boolean isServiceAccountAuthentication(SecurityContext securityContext) {
