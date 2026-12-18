@@ -19,4 +19,8 @@ public class RhIdPrincipal extends ConsolePrincipal<RhIdentity> {
     public String getType() {
         return getIdentity().type;
     }
+
+    public String getLocale() {
+        return getIdentity().getLocale();
+    }
 }

@@ -36,12 +36,19 @@ public class RhUserIdentity extends RhIdentity {
         @JsonProperty("user_id")
         private String userId;
 
+        @JsonProperty("locale")
+        private String locale;
+
         public String getUsername() {
             return username;
         }
 
         public String getUserId() {
             return userId;
+        }
+
+        public String getLocale() {
+            return locale;
         }
     }
 
@@ -56,12 +63,18 @@ public class RhUserIdentity extends RhIdentity {
     }
 
     @Override
+    public String getLocale() {
+        return getUser().getLocale();
+    }
+
+    @Override
     public String toString() {
         return "RhUserIdentity{" +
             "accountNumber='" + this.accountNumber + '\'' +
             ", orgId='" + this.orgId + '\'' +
             ", username='" + this.user.username + '\'' +
             ", userid='" + this.user.userId + '\'' +
+            ", locale='" + this.user.locale + '\'' +
             ", type='" + this.type + '\'' +
             '}';
     }

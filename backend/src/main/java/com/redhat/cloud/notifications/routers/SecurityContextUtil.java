@@ -15,6 +15,7 @@ import jakarta.ws.rs.core.SecurityContext;
 
 import java.security.Principal;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @ApplicationScoped
@@ -39,6 +40,19 @@ public class SecurityContextUtil {
     public static String getUsername(SecurityContext securityContext) {
         RhIdPrincipal principal = (RhIdPrincipal) securityContext.getUserPrincipal();
         return principal.getName();
+    }
+
+    /**
+     * Extracts the user's locale from the security context. The locale is expected to be a language
+     * tag such as {@code en} or {@code fr}. When no locale is available or the value cannot be
+     * parsed into a valid language, English is returned as the default.
+     * @param securityContext the security context to extract the locale from.
+     * @return the resolved {@link Locale}, defaulting to {@link Locale#ENGLISH}.
+     */
+    public static Locale getLocale(SecurityContext securityContext) {
+        RhIdPrincipal principal = (RhIdPrincipal) securityContext.getUserPrincipal();
+
+        return LocaleUtils.toLocale(principal.getLocale());
     }
 
     public static Boolean isServiceAccountAuthentication(SecurityContext securityContext) {

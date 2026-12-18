@@ -52,6 +52,11 @@ public class RhServiceAccountIdentity extends RhIdentity {
     }
 
     @Override
+    public String getLocale() {
+        return null;
+    }
+
+    @Override
     public String toString() {
         return "RhServiceAccountIdentity{" +
             "orgId='" + this.orgId + '\'' +
