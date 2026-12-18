@@ -14,6 +14,7 @@ objects:
     envName: ${ENV_NAME}
     dependencies:
     - notifications-backend
+    - notifications-recipients-resolver
     database:
       sharedDbAppName: notifications-backend
     featureFlags: true
@@ -48,6 +49,8 @@ objects:
         env:
         - name: ENV_NAME
           value: ${ENV_NAME}
+        - name: NOTIFICATIONS_AGGREGATION_MAX_PAGE_SIZE
+          value: ${NOTIFICATIONS_AGGREGATION_MAX_PAGE_SIZE}
         - name: HOST_NAME
           value: ${HOSTNAME}
         - name: QUARKUS_LOG_CATEGORY__COM_REDHAT_CLOUD_NOTIFICATIONS__LEVEL
@@ -88,6 +91,9 @@ parameters:
 - name: ENV_NAME
   description: ClowdEnvironment name (ephemeral, stage, prod)
   required: true
+- name: NOTIFICATIONS_AGGREGATION_MAX_PAGE_SIZE
+  description: Maximum number of aggregation records loaded from the DB at once
+  value: "100"
 - name: PROMETHEUS_PUSHGATEWAY
   description: Prometheus Pushgateway URL
   value: "http://localhost:8080"
