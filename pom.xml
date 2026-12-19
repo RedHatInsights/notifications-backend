@@ -77,7 +77,7 @@
         <quarkus-logging-cloudwatch.version>6.16.0</quarkus-logging-cloudwatch.version>
         <quarkus-logging-sentry.version>2.3.6</quarkus-logging-sentry.version>
         <quarkus-mcp-server.version>2.1.1</quarkus-mcp-server.version>
-        <quarkus-unleash.version>1.15.0</quarkus-unleash.version>
+        <quarkus-unleash.version>2.0.0</quarkus-unleash.version>
 
         <quarkus.platform.artifact-id>quarkus-bom</quarkus.platform.artifact-id>
         <quarkus.platform.group-id>io.quarkus.platform</quarkus.platform.group-id>
