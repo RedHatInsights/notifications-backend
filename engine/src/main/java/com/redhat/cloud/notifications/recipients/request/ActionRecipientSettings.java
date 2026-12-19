@@ -50,8 +50,8 @@ public class ActionRecipientSettings extends RecipientSettings {
     }
 
     @Override
-    public UUID getGroupId() {
-        return null;
+    public Set<UUID> getGroupIds() {
+        return Collections.emptySet();
     }
 
     @Override
