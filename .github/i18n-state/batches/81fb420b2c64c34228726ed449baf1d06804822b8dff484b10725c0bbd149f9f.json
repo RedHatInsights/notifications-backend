@@ -93,10 +93,18 @@
   "retryParentBatchKey": "750ce6adcbaa2c1da0116f36349d27651bae12e7ccd6b4e984e5e9539eb5f77c",
   "locales": {
     "fr": {
-      "phase": "exporting",
+      "phase": "pr-created",
       "toolingCommitShas": [
         "2ede7e553b694b753ac1f35edc171f46497ee607"
-      ]
+      ],
+      "validationErrors": [],
+      "validationWarnings": [],
+      "pullRequestBodyDigest": "8b6d27fbbd8946e3013f45f95c3f1df1b550391269f50bc160407dd5a81b758c",
+      "pullRequestUrl": "https://github.com/RedHatInsights/notifications-backend/pull/5290",
+      "pullRequestBranch": "i18n/phrase-81fb420b2c64c342-fr",
+      "pullRequestBatchKey": "81fb420b2c64c34228726ed449baf1d06804822b8dff484b10725c0bbd149f9f",
+      "pullRequestAssigneesPending": true,
+      "toolingCommitSha": "2ede7e553b694b753ac1f35edc171f46497ee607"
     }
   },
   "importAsyncRequestId": "1955521319",
