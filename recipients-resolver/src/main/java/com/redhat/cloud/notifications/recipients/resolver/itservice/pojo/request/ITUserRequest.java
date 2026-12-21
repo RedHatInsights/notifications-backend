@@ -43,10 +43,6 @@ public class ITUserRequest {
     public static ITUserRequest forUserPrincipals(Collection<String> userPrincipals, int firstResult, int maxResults) {
         final ITUserRequestBy by = new ITUserRequestBy();
         by.userPrincipals = new ArrayList<>(userPrincipals);
-        // Restrict to enabled accounts so disabled/former Red Hat employees are excluded server-side.
-        AllOf allOf = new AllOf();
-        allOf.status = "enabled";
-        by.allOf = allOf;
         by.withPaging = buildPaging(firstResult, maxResults);
         return new ITUserRequest(by, buildInclude());
     }
