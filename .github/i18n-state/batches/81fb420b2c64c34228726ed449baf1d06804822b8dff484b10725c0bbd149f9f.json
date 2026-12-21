@@ -93,7 +93,7 @@
   "retryParentBatchKey": "750ce6adcbaa2c1da0116f36349d27651bae12e7ccd6b4e984e5e9539eb5f77c",
   "locales": {
     "fr": {
-      "phase": "pending"
+      "phase": "exporting"
     }
   },
   "importAsyncRequestId": "1955521319",
