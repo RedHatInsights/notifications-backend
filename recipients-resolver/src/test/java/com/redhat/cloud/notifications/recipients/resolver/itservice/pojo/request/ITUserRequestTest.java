@@ -42,15 +42,12 @@ class ITUserRequestTest {
     }
 
     @Test
-    void forUserPrincipalsShouldSetUserPrincipalsAndEnabledStatus() {
+    void forUserPrincipalsShouldSetUserPrincipalsWithoutAllOf() {
         ITUserRequest request = ITUserRequest.forUserPrincipals(List.of("username-abc"), 0, 1000);
 
         assertEquals(List.of("username-abc"), request.by.userPrincipals);
-        // Only a status filter is set (to exclude disabled accounts); no account/org scoping.
-        assertEquals("enabled", request.by.allOf.status);
-        assertNull(request.by.allOf.accountId);
-        assertNull(request.by.allOf.ebsAccountNumber);
-        assertNull(request.by.allOf.permissionCode);
+        // No allOf criteria — enabled account filtering is handled by buildInclude().
+        assertNull(request.by.allOf);
         assertEquals(0, request.by.withPaging.firstResultIndex);
         assertEquals(1000, request.by.withPaging.maxResults);
     }
@@ -69,8 +66,8 @@ class ITUserRequestTest {
         ObjectMapper objectMapper = new ObjectMapper();
         ITUserRequest request = ITUserRequest.forUserPrincipals(List.of("username-abc"), 0, 1000);
 
-        String expected = "{\"by\":{\"allOf\":{\"status\":\"enabled\",\"permissionCode\":null},"
-            + "\"userPrincipals\":[\"username-abc\"],\"withPaging\":{\"firstResultIndex\":0,\"maxResults\":1000}},"
+        String expected = "{\"by\":{\"userPrincipals\":[\"username-abc\"],"
+            + "\"withPaging\":{\"firstResultIndex\":0,\"maxResults\":1000}},"
             + "\"include\":{\"allOf\":[\"authentications\",\"personal_information\"],"
             + "\"accountRelationships\":[{\"allOf\":[\"primary_email\"],\"by\":{\"active\":true}}]}}";
 
