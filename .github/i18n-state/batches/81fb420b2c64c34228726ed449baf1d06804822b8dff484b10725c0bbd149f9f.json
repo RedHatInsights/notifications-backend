@@ -2,7 +2,7 @@
   "schema": 1,
   "key": "81fb420b2c64c34228726ed449baf1d06804822b8dff484b10725c0bbd149f9f",
   "attempt": 1,
-  "phase": "ready",
+  "phase": "completed",
   "repository": "RedHatInsights/notifications-backend",
   "baseRef": "master",
   "sourceCommit": "481a403c0f5802036befcfc5c85180f11314012c",
@@ -106,7 +106,8 @@
       "toolingCommitSha": "2ede7e553b694b753ac1f35edc171f46497ee607",
       "pullRequestAssignees": [
         "g-duval"
-      ]
+      ],
+      "pullRequestFinalized": true
     }
   },
   "importAsyncRequestId": "1955521319",
