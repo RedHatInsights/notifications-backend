@@ -17,10 +17,12 @@ import org.jboss.resteasy.reactive.ClientWebApplicationException;
 import javax.net.ssl.SSLException;
 import javax.net.ssl.SSLHandshakeException;
 import java.net.ConnectException;
+import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 
 import static com.redhat.cloud.notifications.connector.v2.http.HttpErrorType.CONNECTION_REFUSED;
+import static com.redhat.cloud.notifications.connector.v2.http.HttpErrorType.CONNECTION_RESET;
 import static com.redhat.cloud.notifications.connector.v2.http.HttpErrorType.CONNECT_TIMEOUT;
 import static com.redhat.cloud.notifications.connector.v2.http.HttpErrorType.HTTP_3XX;
 import static com.redhat.cloud.notifications.connector.v2.http.HttpErrorType.HTTP_4XX;
@@ -69,6 +71,8 @@ public class HttpExceptionHandler extends ExceptionHandler {
             details.httpErrorType = SOCKET_TIMEOUT;
         } else if (t instanceof ConnectException) {
             details.httpErrorType = CONNECTION_REFUSED;
+        } else if (t instanceof SocketException se && se.getMessage() != null && se.getMessage().toLowerCase().contains("connection reset")) {
+            details.httpErrorType = CONNECTION_RESET;
         } else if (t instanceof SSLHandshakeException) {
             details.httpErrorType = SSL_HANDSHAKE;
         } else if (t instanceof UnknownHostException) {
