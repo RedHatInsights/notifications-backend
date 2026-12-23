@@ -66,6 +66,125 @@ public class RbacExtension extends BaseExtension {
     }
 
     /**
+     * Builds an HTML {@code <a><b>roleName</b></a>} link to a role's detail page.
+     */
+    public static String roleHtml(String name, String uuid, String style, String baseUrl) {
+        String safeName = name == null ? "" : name;
+        String safeUuid = uuid == null ? "" : uuid;
+        String encodedPath = URLEncoder.encode(safeUuid, StandardCharsets.UTF_8);
+        String safeDisplay = escapeHtml(safeName);
+        return "<a style=\"" + style + "\" href=\"" + baseUrl
+            + "/iam/user-access/roles/detail/" + encodedPath + "\"><b>" + safeDisplay + "</b></a>";
+    }
+
+    /**
+     * Builds a Markdown bold link to a role's detail page for drawer notifications.
+     */
+    public static String roleMd(String name, String uuid, String baseUrl, String queryParams) {
+        String safeName = name == null ? "" : name;
+        String safeUuid = uuid == null ? "" : uuid;
+        String encodedPath = URLEncoder.encode(safeUuid, StandardCharsets.UTF_8);
+        String safeDisplay = escapeMd(safeName);
+        return "**[" + safeDisplay + "](" + baseUrl
+            + "/iam/user-access/roles/detail/" + encodedPath + "?" + queryParams + ")**";
+    }
+
+    /**
+     * Returns HTML bold text (no link). Used for deleted items where the link target no longer exists.
+     */
+    public static String boldHtml(String text) {
+        String safeText = text == null ? "" : text;
+        return "<b>" + escapeHtml(safeText) + "</b>";
+    }
+
+    /**
+     * Returns Markdown bold text (no link). Used for deleted items where the link target no longer exists.
+     */
+    public static String boldMd(String text) {
+        String safeText = text == null ? "" : text;
+        return "**" + escapeMd(safeText) + "**";
+    }
+
+    /**
+     * Builds an HTML {@code <a><b>text</b></a>} link to any URL.
+     * Used for generic links such as access-request URLs or email addresses.
+     */
+    public static String linkHtml(String text, String url, String style) {
+        String safeText = text == null ? "" : text;
+        String safeUrl = url == null ? "" : url;
+        return "<a style=\"" + style + "\" href=\"" + safeUrl + "\"><b>" + escapeHtml(safeText) + "</b></a>";
+    }
+
+    /**
+     * Builds a Markdown bold link to any URL for drawer notifications.
+     */
+    public static String linkMd(String text, String url, String queryParams) {
+        String safeText = text == null ? "" : text;
+        String safeUrl = url == null ? "" : url;
+        return "**[" + escapeMd(safeText) + "](" + safeUrl + "?" + queryParams + ")**";
+    }
+
+    /**
+     * Builds a plain (non-bold) Markdown link. Used where the link is inline in a sentence
+     * and bold styling is not appropriate.
+     */
+    public static String plainLinkMd(String text, String url, String queryParams) {
+        String safeText = text == null ? "" : text;
+        String safeUrl = url == null ? "" : url;
+        return "[" + escapeMd(safeText) + "](" + safeUrl + "?" + queryParams + ")";
+    }
+
+    /**
+     * Builds a plain (non-bold) HTML link. Used where the link is inline in a sentence
+     * and bold styling is not appropriate.
+     */
+    public static String plainLinkHtml(String text, String url, String style) {
+        String safeText = text == null ? "" : text;
+        String safeUrl = url == null ? "" : url;
+        return "<a style=\"" + style + "\" href=\"" + safeUrl + "\"><b>" + escapeHtml(safeText) + "</b></a>";
+    }
+
+    /**
+     * Builds an HTML {@code <a>text</a>} mailto link.
+     */
+    public static String mailtoHtml(String email, String style) {
+        String safeEmail = email == null ? "" : email;
+        return "<a style=\"" + style + "\" href=\"mailto:" + safeEmail + "\"><b>" + escapeHtml(safeEmail) + "</b></a>";
+    }
+
+    /**
+     * Builds a plain Markdown link to the IAM access-requests page.
+     * Used by the TAM access request drawer template.
+     */
+    public static String accessRequestsLinkMd(String label, String baseUrl, String queryParams) {
+        String safeLabel = label == null ? "" : label;
+        String safeUrl = baseUrl == null ? "" : baseUrl;
+        return "[" + escapeMd(safeLabel) + "](" + safeUrl + "/iam/user-access/access-requests?" + queryParams + ")";
+    }
+
+    /**
+     * Builds an HTML link to the IAM access-requests page.
+     * Used by the TAM access request email template.
+     */
+    public static String accessRequestsLinkHtml(String label, String style, String baseUrl) {
+        String safeLabel = label == null ? "" : label;
+        String safeUrl = baseUrl == null ? "" : baseUrl;
+        return "<a style=\"" + style + "\" href=\"" + safeUrl
+            + "/iam/user-access/access-requests\"><b>" + escapeHtml(safeLabel) + "</b></a>";
+    }
+
+    /**
+     * Builds an HTML link to the IAM user-access groups page.
+     * Used by the request-access email template.
+     */
+    public static String userAccessGroupsLinkHtml(String label, String style, String baseUrl) {
+        String safeLabel = label == null ? "" : label;
+        String safeUrl = baseUrl == null ? "" : baseUrl;
+        return "<a target=\"blank\" style=\"" + style + "\" href=\"" + safeUrl
+            + "/iam/user-access/groups\"><b>" + escapeHtml(safeLabel) + "</b></a>";
+    }
+
+    /**
      * Escapes Markdown link-breaking characters in display text to prevent
      * link injection via attacker-controlled usernames or group names.
      */

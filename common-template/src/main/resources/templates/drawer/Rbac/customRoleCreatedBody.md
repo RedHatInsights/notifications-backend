@@ -1,5 +1,9 @@
 {#include drawer/Common/commonDrawerNotification.md}
 {#body}
-**[{data.events[0].payload.username}]({environment.url}/iam/user-access/users/detail/{data.events[0].payload.username}?{query_params})** created the **[{data.events[0].payload.name}]({environment.url}/iam/user-access/roles/detail/{data.events[0].payload.uuid}?{query_params})** custom role.
+{#let userLink=rbacLink:userMd(data.events[0].payload.username, environment.url, query_params)}
+{#let roleLink=rbacLink:roleMd(data.events[0].payload.name, data.events[0].payload.uuid, environment.url, query_params)}
+{rbac:customRoleCreatedBody(userLink, roleLink)}
+{/let}
+{/let}
 {/body}
 {/include}

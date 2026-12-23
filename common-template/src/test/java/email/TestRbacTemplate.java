@@ -174,6 +174,111 @@ public class TestRbacTemplate extends EmailTemplatesRendererHelper {
         assertEquals("Notification instantanée - Group created - User Access - Console", result);
     }
 
+    @Test
+    void testCustomRoleCreatedBodyInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = generateEmailBody(CUSTOM_ROLE_CREATED, action, Locale.FRENCH);
+        assertTrue(result.contains("Rôle personnalisé créé"));
+        assertTrue(result.contains("a créé le rôle personnalisé"));
+        assertTrue(result.contains("User Access - Console"));
+        assertTrue(result.contains("href=\"https://localhost/iam/user-access/roles/detail/616ace4f-6024-4197-868a-2d0a2ac61286\"><b>testRoleName</b></a>"));
+        assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
+    }
+
+    @Test
+    void testCustomRoleDeletedBodyInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = generateEmailBody(CUSTOM_ROLE_DELETED, action, Locale.FRENCH);
+        assertTrue(result.contains("Rôle personnalisé supprimé"));
+        assertTrue(result.contains("a supprimé le rôle personnalisé"));
+        assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
+    }
+
+    @Test
+    void testSystemRoleAvailableBodyInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = generateEmailBody(RH_NEW_ROLE_AVAILABLE, action, Locale.FRENCH);
+        assertTrue(result.contains("Nouveau rôle Red Hat disponible"));
+        assertTrue(result.contains("Red Hat propose désormais le rôle"));
+        assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
+    }
+
+    @Test
+    void testPlatformRoleUpdatedBodyInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = generateEmailBody(RH_PLATFORM_DEFAULT_ROLE_UPDATED, action, Locale.FRENCH);
+        assertTrue(result.contains("Rôle Red Hat du groupe d\u2019accès par défaut mis à jour") || result.contains("Red Hat a mis à jour le rôle"));
+        assertTrue(result.contains("Le rôle appartient au groupe d"));
+        assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
+    }
+
+    @Test
+    void testNonPlatformRoleUpdatedBodyInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = generateEmailBody(RH_NON_PLATFORM_DEFAULT_ROLE_UPDATED, action, Locale.FRENCH);
+        assertTrue(result.contains("Red Hat a mis à jour le rôle"));
+        assertTrue(result.contains("appartient pas au groupe d"));
+        assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
+    }
+
+    @Test
+    void testRoleAddedToPlatformGroupBodyInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = generateEmailBody(RH_NEW_ROLE_ADDED_TO_DEFAULT_ACCESS, action, Locale.FRENCH);
+        assertTrue(result.contains("Red Hat a ajouté le rôle"));
+        assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
+    }
+
+    @Test
+    void testGroupUpdatedBodyInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = generateEmailBody(GROUP_UPDATED, action, Locale.FRENCH);
+        assertTrue(result.contains("Groupe mis à jour"));
+        assertTrue(result.contains("a mis à jour le groupe"));
+        assertTrue(result.contains("a été ajouté au groupe"));
+        assertTrue(result.contains("a été retiré du groupe"));
+        assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
+    }
+
+    @Test
+    void testGroupDeletedBodyInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = generateEmailBody(GROUP_DELETED, action, Locale.FRENCH);
+        assertTrue(result.contains("Groupe supprimé"));
+        assertTrue(result.contains("a supprimé le groupe"));
+        assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
+    }
+
+    @Test
+    void testPlatformGroupToCustomBodyInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = generateEmailBody(PLATFORM_DEFAULT_GROUP_TURNED_INTO_CUSTOM, action, Locale.FRENCH);
+        assertTrue(result.contains("Groupe par défaut de la plateforme converti en groupe personnalisé"));
+        assertTrue(result.contains("ne recevra plus de mises à jour de Red Hat Hybrid Cloud Console"));
+        assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
+    }
+
+    @Test
+    void testRequestAccessBodyInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = generateEmailBody(REQUEST_ACCESS, action, Locale.FRENCH);
+        assertTrue(result.contains("Accès demandé"));
+        assertTrue(result.contains("Un utilisateur de votre organisation a demandé"));
+        assertTrue(result.contains("Accorder l"));
+        assertTrue(result.contains("Refuser l"));
+        assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
+    }
+
+    @Test
+    void testTamAccessRequestBodyInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = generateEmailBody(RH_TAM_ACCESS_REQUESTED, action, Locale.FRENCH);
+        assertTrue(result.contains("Nouvelle demande d"));
+        assertTrue(result.contains("Un gestionnaire de compte technique Red Hat a demandé"));
+        assertTrue(result.contains("pour examiner la demande"));
+        assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
+    }
+
     private void testBody(String eventType, String result, boolean useBetaTemplate) {
         switch (eventType) {
             case RH_NEW_ROLE_AVAILABLE:
