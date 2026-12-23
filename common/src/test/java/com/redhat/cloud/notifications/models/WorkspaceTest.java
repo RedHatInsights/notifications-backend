@@ -5,8 +5,10 @@ import org.junit.jupiter.api.Test;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class WorkspaceTest {
 
@@ -18,6 +20,7 @@ public class WorkspaceTest {
 
         assertNotNull(workspace.getId());
         assertEquals("test-org-123", workspace.getOrgId());
+        assertTrue(workspace.isDefault(), "New workspace should be default by default");
     }
 
     @Test
@@ -28,6 +31,19 @@ public class WorkspaceTest {
 
         assertNotNull(workspace.getId());
         assertNull(workspace.getOrgId());
+        assertTrue(workspace.isDefault());
+    }
+
+    @Test
+    void testCustomWorkspaceCreation() {
+        Workspace workspace = new Workspace();
+        workspace.setId(UUID.randomUUID());
+        workspace.setOrgId("test-org-custom");
+        workspace.setDefault(false);
+
+        assertNotNull(workspace.getId());
+        assertEquals("test-org-custom", workspace.getOrgId());
+        assertFalse(workspace.isDefault(), "Custom workspace should not be default");
     }
 
     @Test

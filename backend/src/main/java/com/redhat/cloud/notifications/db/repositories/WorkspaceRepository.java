@@ -80,7 +80,7 @@ public class WorkspaceRepository {
         }
 
         List<Workspace> workspaces = entityManager.createQuery(
-            "SELECT w FROM Workspace w WHERE w.orgId = :orgId ORDER BY w.created", Workspace.class)
+            "SELECT w FROM Workspace w WHERE w.orgId = :orgId AND w.isDefault = true ORDER BY w.created", Workspace.class)
             .setParameter("orgId", orgId)
             .setMaxResults(1)
             .getResultList();
@@ -110,8 +110,8 @@ public class WorkspaceRepository {
         // Use native SQL with ON CONFLICT to handle concurrent inserts
         // If workspace already exists (concurrent request won), this is a no-op
         entityManager.createNativeQuery(
-            "INSERT INTO workspace (id, org_id, created) " +
-            "VALUES (:id, :orgId, NOW()) " +
+            "INSERT INTO workspace (id, org_id, is_default, created) " +
+            "VALUES (:id, :orgId, TRUE, NOW()) " +
             "ON CONFLICT (id) DO NOTHING")
             .setParameter("id", workspaceId)
             .setParameter("orgId", orgId)
@@ -267,8 +267,8 @@ public class WorkspaceRepository {
     public void createSystemWorkspace() {
         // Use native SQL to insert with explicit UUID (same as migration)
         entityManager.createNativeQuery(
-            "INSERT INTO workspace (id, org_id, created) " +
-            "VALUES (:id, NULL, NOW()) " +
+            "INSERT INTO workspace (id, org_id, is_default, created) " +
+            "VALUES (:id, NULL, TRUE, NOW()) " +
             "ON CONFLICT (id) DO NOTHING")
             .setParameter("id", SYSTEM_WORKSPACE_ID)
             .executeUpdate();
