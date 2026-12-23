@@ -112,7 +112,7 @@ public class RbacExtension extends BaseExtension {
     public static String linkHtml(String text, String url, String style) {
         String safeText = text == null ? "" : text;
         String safeUrl = url == null ? "" : url;
-        return "<a style=\"" + style + "\" href=\"" + safeUrl + "\"><b>" + escapeHtml(safeText) + "</b></a>";
+        return "<a style=\"" + style + "\" href=\"" + sanitizeUrlForHtml(safeUrl) + "\"><b>" + escapeHtml(safeText) + "</b></a>";
     }
 
     /**
@@ -121,7 +121,7 @@ public class RbacExtension extends BaseExtension {
     public static String linkMd(String text, String url, String queryParams) {
         String safeText = text == null ? "" : text;
         String safeUrl = url == null ? "" : url;
-        return "**[" + escapeMd(safeText) + "](" + safeUrl + "?" + queryParams + ")**";
+        return "**[" + escapeMd(safeText) + "](" + sanitizeUrlForMd(safeUrl) + "?" + queryParams + ")**";
     }
 
     /**
@@ -131,7 +131,7 @@ public class RbacExtension extends BaseExtension {
     public static String plainLinkMd(String text, String url, String queryParams) {
         String safeText = text == null ? "" : text;
         String safeUrl = url == null ? "" : url;
-        return "[" + escapeMd(safeText) + "](" + safeUrl + "?" + queryParams + ")";
+        return "[" + escapeMd(safeText) + "](" + sanitizeUrlForMd(safeUrl) + "?" + queryParams + ")";
     }
 
     /**
@@ -141,7 +141,7 @@ public class RbacExtension extends BaseExtension {
     public static String plainLinkHtml(String text, String url, String style) {
         String safeText = text == null ? "" : text;
         String safeUrl = url == null ? "" : url;
-        return "<a style=\"" + style + "\" href=\"" + safeUrl + "\">" + escapeHtml(safeText) + "</a>";
+        return "<a style=\"" + style + "\" href=\"" + sanitizeUrlForHtml(safeUrl) + "\">" + escapeHtml(safeText) + "</a>";
     }
 
     /**
@@ -149,7 +149,7 @@ public class RbacExtension extends BaseExtension {
      */
     public static String mailtoHtml(String email, String style) {
         String safeEmail = email == null ? "" : email;
-        return "<a style=\"" + style + "\" href=\"mailto:" + safeEmail + "\"><b>" + escapeHtml(safeEmail) + "</b></a>";
+        return "<a style=\"" + style + "\" href=\"mailto:" + escapeHtml(safeEmail) + "\"><b>" + escapeHtml(safeEmail) + "</b></a>";
     }
 
     /**
@@ -182,6 +182,43 @@ public class RbacExtension extends BaseExtension {
         String safeUrl = baseUrl == null ? "" : baseUrl;
         return "<a target=\"blank\" style=\"" + style + "\" href=\"" + safeUrl
             + "/iam/user-access/groups\"><b>" + escapeHtml(safeLabel) + "</b></a>";
+    }
+
+    /**
+     * Sanitizes a URL for safe insertion into an HTML {@code href="..."} attribute.
+     * Escapes HTML special characters to prevent attribute breakout, and validates
+     * that the URL scheme is an allowed protocol to block {@code javascript:} URIs.
+     */
+    private static String sanitizeUrlForHtml(String url) {
+        if (!isAllowedScheme(url)) {
+            return "#";
+        }
+        return escapeHtml(url);
+    }
+
+    /**
+     * Sanitizes a URL for safe insertion into a Markdown link target {@code ](url)}.
+     * Percent-encodes characters that would break the Markdown link syntax.
+     */
+    private static String sanitizeUrlForMd(String url) {
+        return url.replace("(", "%28")
+            .replace(")", "%29")
+            .replace(" ", "%20");
+    }
+
+    /**
+     * Returns true if the URL uses an allowed scheme (http, https, mailto)
+     * or is a relative path starting with {@code /}.
+     */
+    private static boolean isAllowedScheme(String url) {
+        if (url == null || url.isEmpty()) {
+            return true;
+        }
+        String lower = url.strip().toLowerCase();
+        return lower.startsWith("http://")
+            || lower.startsWith("https://")
+            || lower.startsWith("mailto:")
+            || lower.startsWith("/");
     }
 
     /**
