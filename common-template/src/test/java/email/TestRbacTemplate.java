@@ -226,6 +226,34 @@ public class TestRbacTemplate extends EmailTemplatesRendererHelper {
         Action action = RbacTestHelpers.createRbacAction();
         String result = generateEmailBody(RH_NEW_ROLE_ADDED_TO_DEFAULT_ACCESS, action, Locale.FRENCH);
         assertTrue(result.contains("Red Hat a ajouté le rôle"));
+        assertTrue(result.contains("au groupe d'accès par défaut"));
+        assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
+    }
+
+    @Test
+    void testRoleRemovedFromPlatformGroupBodyInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = generateEmailBody(RH_ROLE_REMOVED_FROM_DEFAULT_ACCESS, action, Locale.FRENCH);
+        assertTrue(result.contains("Red Hat a retiré le rôle"));
+        assertTrue(result.contains("du groupe d'accès par défaut"));
+        assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
+    }
+
+    @Test
+    void testCustomDefaultAccessUpdatedBodyInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = generateEmailBody(CUSTOM_DEFAULT_ACCESS_UPDATED, action, Locale.FRENCH);
+        assertTrue(result.contains("Groupe d'accès par défaut personnalisé mis à jour"));
+        assertTrue(result.contains("a mis à jour le groupe d'accès par défaut personnalisé"));
+        assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
+    }
+
+    @Test
+    void testCustomRoleUpdatedBodyInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = generateEmailBody(CUSTOM_ROLE_UPDATED, action, Locale.FRENCH);
+        assertTrue(result.contains("Rôle personnalisé mis à jour"));
+        assertTrue(result.contains("a mis à jour le rôle personnalisé"));
         assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
     }
 

@@ -33,9 +33,9 @@ public class RbacExtension extends BaseExtension {
     /**
      * Builds an HTML {@code <a><b>groupName</b></a>} link to a group's detail page.
      */
-    public static String groupHtml(String name, String uuid, String style, String baseUrl) {
+    public static String groupHtml(String name, Object uuid, String style, String baseUrl) {
         String safeName = name == null ? "" : name;
-        String safeUuid = uuid == null ? "" : uuid;
+        String safeUuid = uuid == null ? "" : String.valueOf(uuid);
         String encodedPath = URLEncoder.encode(safeUuid, StandardCharsets.UTF_8);
         String safeDisplay = escapeHtml(safeName);
         return "<a style=\"" + style + "\" href=\"" + baseUrl
@@ -56,9 +56,9 @@ public class RbacExtension extends BaseExtension {
     /**
      * Builds a Markdown bold link to a group's detail page for drawer notifications.
      */
-    public static String groupMd(String name, String uuid, String baseUrl, String queryParams) {
+    public static String groupMd(String name, Object uuid, String baseUrl, String queryParams) {
         String safeName = name == null ? "" : name;
-        String safeUuid = uuid == null ? "" : uuid;
+        String safeUuid = uuid == null ? "" : String.valueOf(uuid);
         String encodedPath = URLEncoder.encode(safeUuid, StandardCharsets.UTF_8);
         String safeDisplay = escapeMd(safeName);
         return "**[" + safeDisplay + "](" + baseUrl
@@ -68,9 +68,9 @@ public class RbacExtension extends BaseExtension {
     /**
      * Builds an HTML {@code <a><b>roleName</b></a>} link to a role's detail page.
      */
-    public static String roleHtml(String name, String uuid, String style, String baseUrl) {
+    public static String roleHtml(String name, Object uuid, String style, String baseUrl) {
         String safeName = name == null ? "" : name;
-        String safeUuid = uuid == null ? "" : uuid;
+        String safeUuid = uuid == null ? "" : String.valueOf(uuid);
         String encodedPath = URLEncoder.encode(safeUuid, StandardCharsets.UTF_8);
         String safeDisplay = escapeHtml(safeName);
         return "<a style=\"" + style + "\" href=\"" + baseUrl
@@ -80,9 +80,9 @@ public class RbacExtension extends BaseExtension {
     /**
      * Builds a Markdown bold link to a role's detail page for drawer notifications.
      */
-    public static String roleMd(String name, String uuid, String baseUrl, String queryParams) {
+    public static String roleMd(String name, Object uuid, String baseUrl, String queryParams) {
         String safeName = name == null ? "" : name;
-        String safeUuid = uuid == null ? "" : uuid;
+        String safeUuid = uuid == null ? "" : String.valueOf(uuid);
         String encodedPath = URLEncoder.encode(safeUuid, StandardCharsets.UTF_8);
         String safeDisplay = escapeMd(safeName);
         return "**[" + safeDisplay + "](" + baseUrl
@@ -141,7 +141,7 @@ public class RbacExtension extends BaseExtension {
     public static String plainLinkHtml(String text, String url, String style) {
         String safeText = text == null ? "" : text;
         String safeUrl = url == null ? "" : url;
-        return "<a style=\"" + style + "\" href=\"" + safeUrl + "\"><b>" + escapeHtml(safeText) + "</b></a>";
+        return "<a style=\"" + style + "\" href=\"" + safeUrl + "\">" + escapeHtml(safeText) + "</a>";
     }
 
     /**

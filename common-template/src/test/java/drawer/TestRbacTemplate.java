@@ -156,6 +156,13 @@ class TestRbacTemplate {
     }
 
     @Test
+    void testNonPlatformRoleUpdatedDrawerInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = renderTemplate(RH_NON_PLATFORM_DEFAULT_ROLE_UPDATED, action, Locale.FRENCH);
+        assertEquals("Red Hat a mis à jour le rôle **[testRoleName](https://localhost/iam/user-access/roles/detail/616ace4f-6024-4197-868a-2d0a2ac61286?from=notifications&integration=drawer)**.", result);
+    }
+
+    @Test
     void testRoleAddedToPlatformGroupDrawerInFrench() {
         Action action = RbacTestHelpers.createRbacAction();
         String result = renderTemplate(RH_NEW_ROLE_ADDED_TO_DEFAULT_ACCESS, action, Locale.FRENCH);
