@@ -61,6 +61,9 @@ public class SubscriptionRepository {
             checkIfSubscriptionTypeIsSupportedForCurrentEventType(eventTypeId, subscriptionType);
         }
 
+        // Read the previous subscribed state to detect genuine transitions.
+        Boolean previousSubscribed = getPreviousSubscribedState(orgId, username, eventTypeId, subscriptionType);
+
         // We're performing an upsert to update the user subscription.
         String jsonSeverities = null;
         if (null != severities) {
@@ -92,11 +95,25 @@ public class SubscriptionRepository {
             .setParameter("severities", jsonSeverities)
             .executeUpdate();
 
-        try {
+        // Only log genuine opt-in/opt-out transitions, not no-op re-sends.
+        if (previousSubscribed == null || previousSubscribed != subscribed) {
             subscriptionChangeLogRepository.logChange(orgId, username, eventTypeId, subscriptionType, subscribed);
-        } catch (Exception e) {
-            Log.warnf(e, "Failed to log subscription change for org=%s user=%s eventType=%s", orgId, username, eventTypeId);
         }
+    }
+
+    private Boolean getPreviousSubscribedState(String orgId, String username, UUID eventTypeId, SubscriptionType subscriptionType) {
+        String sql = """
+            SELECT subscribed FROM email_subscriptions
+            WHERE org_id = :orgId AND user_id = :userId
+              AND event_type_id = :eventTypeId AND subscription_type = :subscriptionType
+            """;
+        List<Boolean> results = entityManager.createNativeQuery(sql, Boolean.class)
+            .setParameter("orgId", orgId)
+            .setParameter("userId", username)
+            .setParameter("eventTypeId", eventTypeId)
+            .setParameter("subscriptionType", subscriptionType.name())
+            .getResultList();
+        return results.isEmpty() ? null : results.get(0);
     }
 
     private void checkIfSubscriptionTypeIsSupportedForCurrentEventType(UUID eventTypeId, SubscriptionType subscriptionType) {

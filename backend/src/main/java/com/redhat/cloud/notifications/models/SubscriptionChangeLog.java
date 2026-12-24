@@ -3,7 +3,6 @@ package com.redhat.cloud.notifications.models;
 import com.redhat.cloud.notifications.db.converters.SubscriptionTypeConverter;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
@@ -15,7 +14,6 @@ import java.util.UUID;
 public class SubscriptionChangeLog extends CreationTimestamped {
 
     @Id
-    @GeneratedValue
     private UUID id;
 
     private String orgId;

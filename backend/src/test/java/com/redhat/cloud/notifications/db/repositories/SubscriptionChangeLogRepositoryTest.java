@@ -113,9 +113,25 @@ public class SubscriptionChangeLogRepositoryTest extends DbIsolatedTest {
         subscriptionRepository.updateSubscription("org-int", "user-int", eventType.getId(), SubscriptionType.INSTANT, false, severitiesOff);
 
         List<Object[]> rows = getChangeLogRows(eventType.getId());
-        assertEquals(2, rows.size(), "Each updateSubscription call should produce a change log entry");
+        assertEquals(2, rows.size(), "Each genuine transition should produce a change log entry");
         assertEquals(true, rows.get(0)[5]);
         assertEquals(false, rows.get(1)[5]);
+    }
+
+    @Test
+    void testNoOpSubscriptionToggleDoesNotLog() {
+        Mockito.when(backendConfig.isDefaultTemplateEnabled()).thenReturn(true);
+
+        EventType eventType = createTestEventType("bundle-scl-int-3", "app-scl-int-3", "event-scl-int-3");
+        Map<Severity, Boolean> severities = buildAllSeveritiesMap(true);
+
+        // Initial subscribe — genuine transition, should log.
+        subscriptionRepository.updateSubscription("org-int", "user-int", eventType.getId(), SubscriptionType.INSTANT, true, severities);
+        // Re-send same preferences — no-op, should NOT log.
+        subscriptionRepository.updateSubscription("org-int", "user-int", eventType.getId(), SubscriptionType.INSTANT, true, severities);
+
+        List<Object[]> rows = getChangeLogRows(eventType.getId());
+        assertEquals(1, rows.size(), "Re-sending the same subscribed value should not create a phantom log entry");
     }
 
     private Map<Severity, Boolean> buildAllSeveritiesMap(boolean subscribed) {
