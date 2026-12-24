@@ -137,6 +137,7 @@ public class SubscriptionChangeLogRepositoryTest extends DbIsolatedTest {
     @Test
     void testDefaultSubscribedEventTypeNoOpDoesNotLog() {
         Mockito.when(backendConfig.isDefaultTemplateEnabled()).thenReturn(true);
+        Mockito.when(backendConfig.isUseCommonTemplateModuleForUserPrefApisToggle()).thenReturn(true);
 
         // Create an event type that is subscribed by default (e.g. DRAWER).
         EventType eventType = createTestEventType("bundle-scl-def-1", "app-scl-def-1", "event-scl-def-1");
@@ -155,6 +156,7 @@ public class SubscriptionChangeLogRepositoryTest extends DbIsolatedTest {
     @Test
     void testDefaultSubscribedEventTypeGenuineOptOutLogs() {
         Mockito.when(backendConfig.isDefaultTemplateEnabled()).thenReturn(true);
+        Mockito.when(backendConfig.isUseCommonTemplateModuleForUserPrefApisToggle()).thenReturn(true);
 
         // Create a default-subscribed event type.
         EventType eventType = createTestEventType("bundle-scl-def-2", "app-scl-def-2", "event-scl-def-2");
