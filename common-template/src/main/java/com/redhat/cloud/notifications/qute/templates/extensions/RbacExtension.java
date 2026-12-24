@@ -201,6 +201,9 @@ public class RbacExtension extends BaseExtension {
      * Percent-encodes characters that would break the Markdown link syntax.
      */
     private static String sanitizeUrlForMd(String url) {
+        if (!isAllowedScheme(url)) {
+            return "#";
+        }
         return url.replace("(", "%28")
             .replace(")", "%29")
             .replace(" ", "%20");
