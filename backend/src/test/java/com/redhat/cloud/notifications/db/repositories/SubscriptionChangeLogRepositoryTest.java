@@ -134,6 +134,49 @@ public class SubscriptionChangeLogRepositoryTest extends DbIsolatedTest {
         assertEquals(1, rows.size(), "Re-sending the same subscribed value should not create a phantom log entry");
     }
 
+    @Test
+    void testDefaultSubscribedEventTypeNoOpDoesNotLog() {
+        Mockito.when(backendConfig.isDefaultTemplateEnabled()).thenReturn(true);
+
+        // Create an event type that is subscribed by default (e.g. DRAWER).
+        EventType eventType = createTestEventType("bundle-scl-def-1", "app-scl-def-1", "event-scl-def-1");
+        setSubscribedByDefault(eventType.getId(), true);
+        Map<Severity, Boolean> severities = buildAllSeveritiesMap(true);
+
+        // User explicitly subscribes with subscribed=true, but the event type is
+        // already subscribed by default.  No row exists, so the effective prior
+        // state is "subscribed" → this is a no-op and must NOT be logged.
+        subscriptionRepository.updateSubscription("org-def", "user-def", eventType.getId(), SubscriptionType.DRAWER, true, severities);
+
+        List<Object[]> rows = getChangeLogRows(eventType.getId());
+        assertEquals(0, rows.size(), "Subscribing to a default-subscribed event type with no prior row should not log a phantom opt-in");
+    }
+
+    @Test
+    void testDefaultSubscribedEventTypeGenuineOptOutLogs() {
+        Mockito.when(backendConfig.isDefaultTemplateEnabled()).thenReturn(true);
+
+        // Create a default-subscribed event type.
+        EventType eventType = createTestEventType("bundle-scl-def-2", "app-scl-def-2", "event-scl-def-2");
+        setSubscribedByDefault(eventType.getId(), true);
+        Map<Severity, Boolean> severitiesOff = buildAllSeveritiesMap(false);
+
+        // User explicitly unsubscribes → genuine transition from default-subscribed.
+        subscriptionRepository.updateSubscription("org-def", "user-def", eventType.getId(), SubscriptionType.DRAWER, false, severitiesOff);
+
+        List<Object[]> rows = getChangeLogRows(eventType.getId());
+        assertEquals(1, rows.size(), "Unsubscribing from a default-subscribed event type should log a genuine opt-out");
+        assertEquals(false, rows.get(0)[5]);
+    }
+
+    @Transactional
+    void setSubscribedByDefault(UUID eventTypeId, boolean subscribedByDefault) {
+        entityManager.createNativeQuery("UPDATE event_type SET subscribed_by_default = :val WHERE id = :id")
+            .setParameter("val", subscribedByDefault)
+            .setParameter("id", eventTypeId)
+            .executeUpdate();
+    }
+
     private Map<Severity, Boolean> buildAllSeveritiesMap(boolean subscribed) {
         Map<Severity, Boolean> map = new HashMap<>();
         for (Severity severity : Severity.values()) {

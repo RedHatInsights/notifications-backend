@@ -61,10 +61,6 @@ public class SubscriptionRepository {
             checkIfSubscriptionTypeIsSupportedForCurrentEventType(eventTypeId, subscriptionType);
         }
 
-        // Read the previous subscribed state to detect genuine transitions.
-        Boolean previousSubscribed = getPreviousSubscribedState(orgId, username, eventTypeId, subscriptionType);
-
-        // We're performing an upsert to update the user subscription.
         String jsonSeverities = null;
         if (null != severities) {
             try {
@@ -74,7 +70,15 @@ public class SubscriptionRepository {
             }
         }
 
+        // Combined upsert + prior-state retrieval in a single round-trip.
+        // The CTE reads the old subscribed value before the upsert modifies it;
+        // RETURNING makes it available to Java without an extra SELECT.
         String sql = """
+            WITH prev AS (
+                SELECT subscribed FROM email_subscriptions
+                WHERE org_id = :orgId AND user_id = :userId
+                  AND event_type_id = :eventTypeId AND subscription_type = :subscriptionType
+            )
             INSERT INTO email_subscriptions(
                 org_id, user_id, event_type_id, subscription_type, subscribed, severities
             ) VALUES (
@@ -82,38 +86,40 @@ public class SubscriptionRepository {
             )
             ON CONFLICT (org_id, user_id, event_type_id, subscription_type)
             DO UPDATE SET
-                subscribed = :subscribed,
-                severities = CAST(:severities AS jsonb)
+                subscribed = EXCLUDED.subscribed,
+                severities = EXCLUDED.severities
+            RETURNING (SELECT subscribed FROM prev) AS previous_subscribed
             """;
 
-        entityManager.createNativeQuery(sql)
+        List<?> result = entityManager.createNativeQuery(sql)
             .setParameter("orgId", orgId)
             .setParameter("userId", username)
             .setParameter("eventTypeId", eventTypeId)
             .setParameter("subscriptionType", subscriptionType.name())
             .setParameter("subscribed", subscribed)
             .setParameter("severities", jsonSeverities)
-            .executeUpdate();
+            .getResultList();
+
+        // Determine effective previous state.
+        // When a row existed, use its subscribed value.
+        // When no row existed (insert), the effective state is the event type /
+        // subscription type default — not "unknown".  Treating absence as a
+        // guaranteed transition would log phantom movements for default-subscribed
+        // or default-unsubscribed event types.
+        Boolean previousSubscribed = (result.isEmpty() || result.get(0) == null) ? null : (Boolean) result.get(0);
+        boolean effectivePrevious;
+        if (previousSubscribed != null) {
+            effectivePrevious = previousSubscribed;
+        } else {
+            EventType eventType = entityManager.find(EventType.class, eventTypeId);
+            effectivePrevious = subscriptionType.isSubscribedByDefault()
+                || (eventType != null && eventType.isSubscribedByDefault());
+        }
 
         // Only log genuine opt-in/opt-out transitions, not no-op re-sends.
-        if (previousSubscribed == null || previousSubscribed != subscribed) {
+        if (effectivePrevious != subscribed) {
             subscriptionChangeLogRepository.logChange(orgId, username, eventTypeId, subscriptionType, subscribed);
         }
-    }
-
-    private Boolean getPreviousSubscribedState(String orgId, String username, UUID eventTypeId, SubscriptionType subscriptionType) {
-        String sql = """
-            SELECT subscribed FROM email_subscriptions
-            WHERE org_id = :orgId AND user_id = :userId
-              AND event_type_id = :eventTypeId AND subscription_type = :subscriptionType
-            """;
-        List<Boolean> results = entityManager.createNativeQuery(sql, Boolean.class)
-            .setParameter("orgId", orgId)
-            .setParameter("userId", username)
-            .setParameter("eventTypeId", eventTypeId)
-            .setParameter("subscriptionType", subscriptionType.name())
-            .getResultList();
-        return results.isEmpty() ? null : results.get(0);
     }
 
     private void checkIfSubscriptionTypeIsSupportedForCurrentEventType(UUID eventTypeId, SubscriptionType subscriptionType) {
