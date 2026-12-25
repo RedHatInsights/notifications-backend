@@ -120,6 +120,104 @@ class TestRbacTemplate {
         assertEquals("**[testUser1](https://localhost/iam/user-access/users/detail/testUser1?from=notifications&integration=drawer)** a créé le groupe **[testRoleName](https://localhost/iam/user-access/groups/detail/616ace4f-6024-4197-868a-2d0a2ac61286?from=notifications&integration=drawer)**.", result);
     }
 
+    @Test
+    void testCustomRoleCreatedDrawerInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = renderTemplate(CUSTOM_ROLE_CREATED, action, Locale.FRENCH);
+        assertEquals("**[testUser1](https://localhost/iam/user-access/users/detail/testUser1?from=notifications&integration=drawer)** a créé le rôle personnalisé **[testRoleName](https://localhost/iam/user-access/roles/detail/616ace4f-6024-4197-868a-2d0a2ac61286?from=notifications&integration=drawer)**.", result);
+    }
+
+    @Test
+    void testCustomRoleUpdatedDrawerInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = renderTemplate(CUSTOM_ROLE_UPDATED, action, Locale.FRENCH);
+        assertEquals("**[testUser1](https://localhost/iam/user-access/users/detail/testUser1?from=notifications&integration=drawer)** a mis à jour le rôle personnalisé **[testRoleName](https://localhost/iam/user-access/roles/detail/616ace4f-6024-4197-868a-2d0a2ac61286?from=notifications&integration=drawer)**.", result);
+    }
+
+    @Test
+    void testCustomRoleDeletedDrawerInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = renderTemplate(CUSTOM_ROLE_DELETED, action, Locale.FRENCH);
+        assertEquals("**[testUser1](https://localhost/iam/user-access/users/detail/testUser1?from=notifications&integration=drawer)** a supprimé le rôle personnalisé **testRoleName**.", result);
+    }
+
+    @Test
+    void testSystemRoleAvailableDrawerInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = renderTemplate(RH_NEW_ROLE_AVAILABLE, action, Locale.FRENCH);
+        assertEquals("Red Hat propose désormais le rôle **[testRoleName](https://localhost/iam/user-access/roles/detail/616ace4f-6024-4197-868a-2d0a2ac61286?from=notifications&integration=drawer)**.", result);
+    }
+
+    @Test
+    void testPlatformRoleUpdatedDrawerInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = renderTemplate(RH_PLATFORM_DEFAULT_ROLE_UPDATED, action, Locale.FRENCH);
+        assertEquals("Red Hat a mis à jour le rôle **[testRoleName](https://localhost/iam/user-access/roles/detail/616ace4f-6024-4197-868a-2d0a2ac61286?from=notifications&integration=drawer)**.", result);
+    }
+
+    @Test
+    void testNonPlatformRoleUpdatedDrawerInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = renderTemplate(RH_NON_PLATFORM_DEFAULT_ROLE_UPDATED, action, Locale.FRENCH);
+        assertEquals("Red Hat a mis à jour le rôle **[testRoleName](https://localhost/iam/user-access/roles/detail/616ace4f-6024-4197-868a-2d0a2ac61286?from=notifications&integration=drawer)**.", result);
+    }
+
+    @Test
+    void testRoleAddedToPlatformGroupDrawerInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = renderTemplate(RH_NEW_ROLE_ADDED_TO_DEFAULT_ACCESS, action, Locale.FRENCH);
+        assertEquals("Red Hat a ajouté le rôle **[myRole](https://localhost/iam/user-access/roles/detail/90d52d8b-614d-40f6-b073-1a88ee575f75?from=notifications&integration=drawer)** au groupe d'accès par défaut.", result);
+    }
+
+    @Test
+    void testRoleRemovedFromPlatformGroupDrawerInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = renderTemplate(RH_ROLE_REMOVED_FROM_DEFAULT_ACCESS, action, Locale.FRENCH);
+        assertEquals("Red Hat a retiré le rôle **[myRole](https://localhost/iam/user-access/roles/detail/90d52d8b-614d-40f6-b073-1a88ee575f75?from=notifications&integration=drawer)** du groupe d'accès par défaut.", result);
+    }
+
+    @Test
+    void testCustomPlatformGroupUpdatedDrawerInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = renderTemplate(CUSTOM_DEFAULT_ACCESS_UPDATED, action, Locale.FRENCH);
+        assertEquals("**[testUser1](https://localhost/iam/user-access/users/detail/testUser1?from=notifications&integration=drawer)** a mis à jour le groupe d'accès par défaut personnalisé en ajoutant **[myRole](https://localhost/iam/user-access/roles/detail/90d52d8b-614d-40f6-b073-1a88ee575f75?from=notifications&integration=drawer)** au groupe.", result);
+    }
+
+    @Test
+    void testGroupUpdatedDrawerInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = renderTemplate(GROUP_UPDATED, action, Locale.FRENCH);
+        assertEquals("**[testUser1](https://localhost/iam/user-access/users/detail/testUser1?from=notifications&integration=drawer)** a mis à jour le groupe **[testRoleName](https://localhost/iam/user-access/groups/detail/616ace4f-6024-4197-868a-2d0a2ac61286?from=notifications&integration=drawer)**.", result);
+    }
+
+    @Test
+    void testGroupDeletedDrawerInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = renderTemplate(GROUP_DELETED, action, Locale.FRENCH);
+        assertEquals("**[testUser1](https://localhost/iam/user-access/users/detail/testUser1?from=notifications&integration=drawer)** a supprimé le groupe **testRoleName**.", result);
+    }
+
+    @Test
+    void testPlatformGroupToCustomDrawerInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = renderTemplate(PLATFORM_DEFAULT_GROUP_TURNED_INTO_CUSTOM, action, Locale.FRENCH);
+        assertEquals("**[testUser1](https://localhost/iam/user-access/users/detail/testUser1?from=notifications&integration=drawer)** a modifié le groupe d'accès par défaut. Le groupe s'appelle désormais **[testRoleName](https://localhost/iam/user-access/groups/detail/616ace4f-6024-4197-868a-2d0a2ac61286?from=notifications&integration=drawer)**.", result);
+    }
+
+    @Test
+    void testRequestAccessDrawerInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = renderTemplate(REQUEST_ACCESS, action, Locale.FRENCH);
+        assertEquals("**[testUser1](https://localhost/iam/user-access/users/detail/testUser1?from=notifications&integration=drawer)** a demandé l'accès à **[https://console.redhat.com/stuff](https://console.redhat.com/stuff?from=notifications&integration=drawer)**.", result);
+    }
+
+    @Test
+    void testTamAccessRequestDrawerInFrench() {
+        Action action = RbacTestHelpers.createRbacAction();
+        String result = renderTemplate(TAM_ACCESS_REQUEST, action, Locale.FRENCH);
+        assertEquals("Un gestionnaire de compte technique Red Hat a demandé l'accès à votre compte. Accédez à [Red Hat Access Request](https://localhost/iam/user-access/access-requests?from=notifications&integration=drawer) pour examiner la demande.", result);
+    }
+
     String renderTemplate(final String eventType, final Action action) {
         TemplateDefinition templateConfig = new TemplateDefinition(IntegrationType.DRAWER, "console", "rbac", eventType);
         return testHelpers.renderTemplate(templateConfig, action);

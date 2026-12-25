@@ -1,5 +1,9 @@
 {#include drawer/Common/commonDrawerNotification.md}
 {#body}
-**[{data.events[0].payload.username}]({environment.url}/iam/user-access/users/detail/{data.events[0].payload.username}?{query_params})** deleted the **{data.events[0].payload.name}** group.
+{#let userLink=rbacLink:userMd(data.events[0].payload.username, environment.url, query_params)}
+{#let groupName=rbacLink:boldMd(data.events[0].payload.name)}
+{rbac:groupDeletedBody(userLink, groupName)}
+{/let}
+{/let}
 {/body}
 {/include}
