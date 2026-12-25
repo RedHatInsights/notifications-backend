@@ -10,7 +10,7 @@ WORKDIR /home/jboss
 RUN ./mvnw -s .mvn/settings.xml clean package -Dmaven.test.skip -Dcheckstyle.skip -pl :notifications-connector-webhook -am --no-transfer-progress
 
 # Build the container
-FROM registry.access.redhat.com/ubi9/openjdk-25-runtime:latest@sha256:c6e944af232e8e82208477035da00d5a887138a02cb5d407fa66bea9ba4be5b7
+FROM registry.access.redhat.com/ubi9/openjdk-25-runtime:latest@sha256:ae20c60e248b8466217a438a910881a627bf6f67f762e4875586a10a01b9b66b
 
 # Update the base image packages
 USER root
