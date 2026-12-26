@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import static java.util.stream.Collectors.toSet;
@@ -118,7 +119,7 @@ public class RecipientsResolver {
     private static boolean isInternalOnlyRequest(RecipientSettings request) {
         return request.getInternalUsernames() != null && !request.getInternalUsernames().isEmpty()
             && (request.getUsers() == null || request.getUsers().isEmpty())
-            && request.getGroupUUID() == null;
+            && request.getEffectiveGroupIds().isEmpty();
     }
 
     private Set<User> recipientUsers(String orgId, RecipientSettings request, Optional<Set<String>> requestUsersIntersection, Set<String> subscribers, Set<String> unsubscribers, boolean subscribedByDefault, final Set<String> authorizedUserIds, boolean applyKesselRestriction) {
@@ -150,11 +151,16 @@ public class RecipientsResolver {
             return Collections.emptySet();
         }
 
+        Set<UUID> groupIds = request.getEffectiveGroupIds();
         List<User> fetchedUsers;
-        if (request.getGroupUUID() == null) {
+        if (groupIds.isEmpty()) {
             fetchedUsers = fetchingUsers.getUsers(orgId, request.isAdminsOnly());
         } else {
-            fetchedUsers = fetchingUsers.getGroupUsers(orgId, request.isAdminsOnly(), request.getGroupUUID());
+            // A recipient block can target several groups; fetch each group's users (per-group cached)
+            // and union them. Duplicates are collapsed by the HashSet built below.
+            fetchedUsers = groupIds.stream()
+                .flatMap(groupId -> fetchingUsers.getGroupUsers(orgId, request.isAdminsOnly(), groupId).stream())
+                .collect(Collectors.toList());
         }
 
         // The fetched users are cached, so we need to create a new Set to avoid altering the cached data.

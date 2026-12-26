@@ -360,6 +360,39 @@ public class RecipientsResolverTest {
     }
 
     @Test
+    void testNotSubscribedByDefaultAndIgnoreUserPreferencesAndMultipleGroups() {
+        // A shared user that belongs to both targeted groups, to prove duplicates are collapsed.
+        User sharedUser = createUser("sharedId", "shareduser", false);
+        when(fetchUsersFromExternalServices.getGroupUsers(
+                eq(ORG_ID),
+                eq(false),
+                eq(group1)
+        )).thenReturn(List.of(user1, admin1, sharedUser));
+        when(fetchUsersFromExternalServices.getGroupUsers(
+                eq(ORG_ID),
+                eq(false),
+                eq(group2)
+        )).thenReturn(List.of(user2, admin2, sharedUser));
+
+        RecipientSettings settings = new RecipientSettings(false, true, null, emptySet());
+        settings.setGroupIds(Set.of(group1, group2));
+
+        Set<User> recipients = recipientsResolver.findRecipients(
+                ORG_ID,
+                Set.of(settings),
+                Set.of("user1", "admin1"),
+                emptySet(),
+                false
+        );
+
+        // Users from both groups are unioned, and the user present in both groups appears only once.
+        assertEquals(Set.of(user1, admin1, user2, admin2, sharedUser), recipients);
+        verify(fetchUsersFromExternalServices, times(1)).getGroupUsers(eq(ORG_ID), eq(false), eq(group1));
+        verify(fetchUsersFromExternalServices, times(1)).getGroupUsers(eq(ORG_ID), eq(false), eq(group2));
+        verifyNoMoreInteractions(fetchUsersFromExternalServices);
+    }
+
+    @Test
     void testSubscribedByDefaultAndDefaultSettings() {
         Set<User> recipients = recipientsResolver.findRecipients(
                 ORG_ID,
