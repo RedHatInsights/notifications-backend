@@ -1,5 +1,9 @@
 {#include drawer/Common/commonDrawerNotification.md}
 {#body}
-**[{data.events[0].payload.username}]({environment.url}/iam/user-access/users/detail/{data.events[0].payload.username}?{query_params})** requested access to **[{data.events[0].payload.url_path}]({data.events[0].payload.url_path}?{query_params})**.
+{#let userLink=rbacLink:userMd(data.events[0].payload.username, environment.url, query_params)}
+{#let urlLink=rbacLink:linkMd(data.events[0].payload.url_path, data.events[0].payload.url_path, query_params)}
+{rbac:requestAccessDrawerBody(userLink, urlLink)}
+{/let}
+{/let}
 {/body}
 {/include}

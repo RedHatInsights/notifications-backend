@@ -1,5 +1,9 @@
 {#include drawer/Common/commonDrawerNotification.md}
 {#body}
-A Red Hat technical account manager requested access to your account. Go to [Red Hat Access Request]({environment.url}/iam/user-access/access-requests?{query_params}) to review the request.
+{#let label=rbac:tamAccessRequestLinkLabel}
+{#let accessRequestsLink=rbacLink:accessRequestsLinkMd(label, environment.url, query_params)}
+{rbac:tamAccessRequestBody} {rbac:tamAccessRequestReview(accessRequestsLink)}
+{/let}
+{/let}
 {/body}
 {/include}
