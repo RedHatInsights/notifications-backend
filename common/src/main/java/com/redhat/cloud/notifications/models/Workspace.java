@@ -33,6 +33,9 @@ public class Workspace extends CreationUpdateTimestamped {
     @Size(max = 50)
     private String orgId;  // Nullable for system workspace
 
+    @JsonProperty("is_default")
+    private boolean isDefault = true;
+
     public Workspace() {
     }
 
@@ -64,6 +67,14 @@ public class Workspace extends CreationUpdateTimestamped {
 
     public void setOrgId(String orgId) {
         this.orgId = orgId;
+    }
+
+    public boolean isDefault() {
+        return isDefault;
+    }
+
+    public void setDefault(boolean isDefault) {
+        this.isDefault = isDefault;
     }
 
     @Override

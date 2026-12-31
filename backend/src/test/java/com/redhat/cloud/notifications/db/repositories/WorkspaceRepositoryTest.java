@@ -44,6 +44,7 @@ public class WorkspaceRepositoryTest extends DbIsolatedTest {
         assertNotNull(workspace);
         assertEquals(workspaceId, workspace.getId());
         assertEquals(orgId, workspace.getOrgId());
+        assertTrue(workspace.isDefault(), "Workspace created via createOrGetWorkspace should be default");
         assertNotNull(workspace.getCreated());
     }
 
@@ -103,6 +104,7 @@ public class WorkspaceRepositoryTest extends DbIsolatedTest {
         assertNotNull(workspace);
         assertEquals(expectedWorkspaceId, workspace.getId());
         assertEquals(orgId, workspace.getOrgId());
+        assertTrue(workspace.isDefault(), "Default workspace should have isDefault=true");
     }
 
     @Test
@@ -152,6 +154,7 @@ public class WorkspaceRepositoryTest extends DbIsolatedTest {
         assertNotNull(workspace);
         assertNotNull(workspace.getId());
         assertNull(workspace.getOrgId(), "System workspace should have NULL org_id");
+        assertTrue(workspace.isDefault(), "System workspace should be default");
         assertNotNull(workspace.getCreated());
     }
 
@@ -426,7 +429,42 @@ public class WorkspaceRepositoryTest extends DbIsolatedTest {
         assertEquals(workspace2Id, org2Endpoint.getWorkspace().getId());
     }
 
+    @Test
+    void testFindWorkspaceByOrgId_FiltersOutNonDefaultWorkspaces() {
+        String orgId = "test-org-filter-default";
+
+        // Create a non-default (custom) workspace directly in DB
+        UUID customWorkspaceId = UUID.randomUUID();
+        createCustomWorkspace(customWorkspaceId, orgId);
+
+        // findWorkspaceByOrgId should not find the custom workspace
+        assertTrue(workspaceRepository.findWorkspaceByOrgId(orgId).isEmpty(),
+            "findWorkspaceByOrgId should not return custom (non-default) workspaces");
+
+        // createOrGetDefaultWorkspace should create a new default workspace
+        // (since the custom one is filtered out)
+        Workspace defaultWorkspace = workspaceRepository.createOrGetDefaultWorkspace(orgId);
+        assertTrue(defaultWorkspace.isDefault(),
+            "createOrGetDefaultWorkspace should return a default workspace");
+
+        // Now findWorkspaceByOrgId should find the default workspace
+        assertTrue(workspaceRepository.findWorkspaceByOrgId(orgId).isPresent(),
+            "findWorkspaceByOrgId should find the default workspace");
+        assertEquals(defaultWorkspace.getId(),
+            workspaceRepository.findWorkspaceByOrgId(orgId).get().getId());
+    }
+
     // Helper methods
+
+    @Transactional
+    void createCustomWorkspace(UUID workspaceId, String orgId) {
+        em.createNativeQuery(
+            "INSERT INTO workspace (id, org_id, is_default, created) " +
+            "VALUES (:id, :orgId, FALSE, NOW())")
+            .setParameter("id", workspaceId)
+            .setParameter("orgId", orgId)
+            .executeUpdate();
+    }
 
     @Transactional
     long countWorkspacesByOrgId(String orgId) {
