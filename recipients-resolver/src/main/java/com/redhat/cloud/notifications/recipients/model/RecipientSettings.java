@@ -1,8 +1,10 @@
 package com.redhat.cloud.notifications.recipients.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.databind.PropertyNamingStrategies;
 import com.fasterxml.jackson.databind.annotation.JsonNaming;
+import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -13,7 +15,13 @@ public class RecipientSettings {
 
     private boolean adminsOnly;
     private boolean ignoreUserPreferences;
+    /**
+     * Legacy single-group field. Kept for backward compatibility with producers that still send
+     * {@code group_uuid}; new producers send {@link #groupIds}. Consumers must read the effective
+     * set via {@link #getEffectiveGroupIds()} rather than either field directly.
+     */
     private UUID groupUUID;
+    private Set<UUID> groupIds;
     private Set<String> users;
     private Set<String> internalUsernames;
 
@@ -61,6 +69,30 @@ public class RecipientSettings {
         return this.groupUUID;
     }
 
+    public Set<UUID> getGroupIds() {
+        return this.groupIds;
+    }
+
+    public void setGroupIds(final Set<UUID> groupIds) {
+        this.groupIds = groupIds;
+    }
+
+    /**
+     * Returns the group IDs this recipient block targets, reading the new {@code group_ids} field
+     * when present and falling back to the legacy single {@code group_uuid} otherwise. Never returns
+     * {@code null}; an empty set means "no group targeting" (resolve against all org users).
+     */
+    @JsonIgnore
+    public Set<UUID> getEffectiveGroupIds() {
+        if (this.groupIds != null && !this.groupIds.isEmpty()) {
+            return this.groupIds;
+        }
+        if (this.groupUUID != null) {
+            return Set.of(this.groupUUID);
+        }
+        return Collections.emptySet();
+    }
+
     public Set<String> getUsers() {
         return this.users;
     }
@@ -79,11 +111,11 @@ public class RecipientSettings {
         }
         RecipientSettings that = (RecipientSettings) o;
         return adminsOnly == that.adminsOnly && ignoreUserPreferences == that.ignoreUserPreferences && Objects.equals(groupUUID, that.groupUUID)
-                && Objects.equals(users, that.users) && Objects.equals(internalUsernames, that.internalUsernames);
+                && Objects.equals(groupIds, that.groupIds) && Objects.equals(users, that.users) && Objects.equals(internalUsernames, that.internalUsernames);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(adminsOnly, ignoreUserPreferences, groupUUID, users, internalUsernames);
+        return Objects.hash(adminsOnly, ignoreUserPreferences, groupUUID, groupIds, users, internalUsernames);
     }
 }

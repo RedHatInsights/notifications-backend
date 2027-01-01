@@ -346,7 +346,7 @@ public class EmailMessageHandler extends MessageHandler {
     static boolean isInternalEmailOnlyBlock(RecipientSettings settings) {
         boolean hasInternalEmails = settings.getInternalEmails() != null && !settings.getInternalEmails().isEmpty();
         boolean hasNoResolverTarget = (settings.getUsers() == null || settings.getUsers().isEmpty())
-            && settings.getGroupUUID() == null
+            && settings.getEffectiveGroupIds().isEmpty()
             && (settings.getInternalUsernames() == null || settings.getInternalUsernames().isEmpty());
         return hasInternalEmails && hasNoResolverTarget;
     }

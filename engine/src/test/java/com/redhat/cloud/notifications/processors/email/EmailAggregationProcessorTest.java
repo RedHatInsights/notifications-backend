@@ -391,6 +391,7 @@ class EmailAggregationProcessorTest {
         groupScopedEndpoint.setType(EndpointType.EMAIL_SUBSCRIPTION);
         SystemSubscriptionProperties groupProps = new SystemSubscriptionProperties();
         groupProps.setGroupId(groupId);
+        groupProps.setGroupIds(Set.of(groupId));
         groupScopedEndpoint.setProperties(groupProps);
 
         when(endpointRepository.getTargetEmailEndpointsForAggregation(eq(orgId), anySet()))
