@@ -39,6 +39,7 @@ class TestSchedulerTemplate {
         assertTrue(result.contains("The scheduled report"));
         assertTrue(result.contains("**[Test Failed Job]"));
         assertTrue(result.contains("has failed"));
+        assertTrue(result.contains("[documentation](https://docs.redhat.com/en/documentation/red_hat_hybrid_cloud_console"));
     }
 
     @Test
@@ -48,6 +49,7 @@ class TestSchedulerTemplate {
         assertTrue(result.contains("The scheduled report"));
         assertTrue(result.contains("**[Test Paused Job]"));
         assertTrue(result.contains("has been paused to prevent"));
+        assertTrue(result.contains("[documentation](https://docs.redhat.com/en/documentation/red_hat_hybrid_cloud_console"));
     }
 
     String renderTemplate(final String eventType, final Action action) {

@@ -70,6 +70,7 @@ public class TestSchedulerTemplate extends EmailTemplatesRendererHelper {
         assertTrue(result.contains("Connection timeout"));
         // Verify the "Go to" button is not rendered (renderAppLinkButton=false)
         assertTrue(!result.contains("Go to"));
+        assertTrue(result.contains("docs.redhat.com/en/documentation/red_hat_hybrid_cloud_console"));
         assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
     }
 
@@ -91,6 +92,7 @@ public class TestSchedulerTemplate extends EmailTemplatesRendererHelper {
         assertTrue(result.contains("The scheduled report has been paused to prevent further failures"));
         // Verify the "Go to" button is not rendered (renderAppLinkButton=false)
         assertTrue(!result.contains("Go to"));
+        assertTrue(result.contains("docs.redhat.com/en/documentation/red_hat_hybrid_cloud_console"));
         assertTrue(result.contains(TestHelpers.HCC_LOGO_TARGET));
     }
 
