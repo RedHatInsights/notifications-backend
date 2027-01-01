@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static com.redhat.cloud.notifications.events.HttpErrorType.CONNECTION_REFUSED;
+import static com.redhat.cloud.notifications.events.HttpErrorType.CONNECTION_RESET;
 import static com.redhat.cloud.notifications.events.HttpErrorType.CONNECT_TIMEOUT;
 import static com.redhat.cloud.notifications.events.HttpErrorType.HTTP_3XX;
 import static com.redhat.cloud.notifications.events.HttpErrorType.HTTP_4XX;
@@ -25,7 +26,7 @@ import static com.redhat.cloud.notifications.events.HttpErrorType.UNKNOWN_HOST;
 @ApplicationScoped
 public class EndpointErrorFromConnectorHelper {
 
-    private static final Set<HttpErrorType> HTTP_SERVER_ERRORS = Set.of(SOCKET_TIMEOUT, CONNECT_TIMEOUT, CONNECTION_REFUSED, HTTP_5XX, SSL_HANDSHAKE, UNKNOWN_HOST);
+    private static final Set<HttpErrorType> HTTP_SERVER_ERRORS = Set.of(SOCKET_TIMEOUT, CONNECT_TIMEOUT, CONNECTION_REFUSED, CONNECTION_RESET, HTTP_5XX, SSL_HANDSHAKE, UNKNOWN_HOST);
 
     @Inject
     EndpointRepository endpointRepository;

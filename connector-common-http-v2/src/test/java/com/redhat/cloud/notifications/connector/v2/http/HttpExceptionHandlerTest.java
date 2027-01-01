@@ -15,10 +15,12 @@ import org.junit.jupiter.api.Test;
 import javax.net.ssl.SSLException;
 import javax.net.ssl.SSLHandshakeException;
 import java.net.ConnectException;
+import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 
 import static com.redhat.cloud.notifications.connector.v2.http.HttpErrorType.CONNECTION_REFUSED;
+import static com.redhat.cloud.notifications.connector.v2.http.HttpErrorType.CONNECTION_RESET;
 import static com.redhat.cloud.notifications.connector.v2.http.HttpErrorType.CONNECT_TIMEOUT;
 import static com.redhat.cloud.notifications.connector.v2.http.HttpErrorType.HTTP_3XX;
 import static com.redhat.cloud.notifications.connector.v2.http.HttpErrorType.HTTP_4XX;
@@ -249,6 +251,55 @@ class HttpExceptionHandlerTest {
         assertEquals(CONNECTION_REFUSED, result.httpErrorType);
         assertEquals("https://example.com/webhook", result.targetUrl);
         assertNull(result.httpStatusCode);
+    }
+
+    @Test
+    void testProcessConnectionResetException() {
+        IncomingCloudEventMetadata<JsonObject> incomingCloudEvent = buildIncomingCloudEvent("https://example.com/webhook");
+        SocketException exception = new SocketException("Connection reset");
+
+        HandledHttpExceptionDetails result = (HandledHttpExceptionDetails) httpExceptionHandler.process(exception, incomingCloudEvent);
+
+        assertNotNull(result);
+        assertEquals(CONNECTION_RESET, result.httpErrorType);
+        assertEquals("https://example.com/webhook", result.targetUrl);
+        assertNull(result.httpStatusCode);
+    }
+
+    @Test
+    void testProcessWrappedConnectionResetException() {
+        IncomingCloudEventMetadata<JsonObject> incomingCloudEvent = buildIncomingCloudEvent("https://example.com/webhook");
+        ProcessingException exception = new ProcessingException(new SocketException("Connection reset"));
+
+        HandledHttpExceptionDetails result = (HandledHttpExceptionDetails) httpExceptionHandler.process(exception, incomingCloudEvent);
+
+        assertNotNull(result);
+        assertEquals(CONNECTION_RESET, result.httpErrorType);
+        assertEquals("https://example.com/webhook", result.targetUrl);
+    }
+
+    @Test
+    void testProcessSocketExceptionWithUnrelatedMessageIsNotTreatedAsConnectionReset() {
+        IncomingCloudEventMetadata<JsonObject> incomingCloudEvent = buildIncomingCloudEvent("https://example.com/webhook");
+        SocketException exception = new SocketException("Broken pipe");
+
+        HandledHttpExceptionDetails result = (HandledHttpExceptionDetails) httpExceptionHandler.process(exception, incomingCloudEvent);
+
+        assertNotNull(result);
+        assertNull(result.httpErrorType);
+        assertEquals("https://example.com/webhook", result.targetUrl);
+    }
+
+    @Test
+    void testProcessSocketExceptionWithNullMessageIsNotTreatedAsConnectionReset() {
+        IncomingCloudEventMetadata<JsonObject> incomingCloudEvent = buildIncomingCloudEvent("https://example.com/webhook");
+        SocketException exception = new SocketException();
+
+        HandledHttpExceptionDetails result = (HandledHttpExceptionDetails) httpExceptionHandler.process(exception, incomingCloudEvent);
+
+        assertNotNull(result);
+        assertNull(result.httpErrorType);
+        assertEquals("https://example.com/webhook", result.targetUrl);
     }
 
     @Test

@@ -20,6 +20,7 @@ import static com.redhat.cloud.notifications.events.EndpointErrorFromConnectorHe
 import static com.redhat.cloud.notifications.events.EndpointErrorFromConnectorHelper.DISABLED_WEBHOOKS_COUNTER;
 import static com.redhat.cloud.notifications.events.EndpointErrorFromConnectorHelper.ERROR_TYPE_TAG_KEY;
 import static com.redhat.cloud.notifications.events.EndpointErrorFromConnectorHelper.SERVER_TAG_VALUE;
+import static com.redhat.cloud.notifications.events.HttpErrorType.CONNECTION_RESET;
 import static com.redhat.cloud.notifications.events.HttpErrorType.HTTP_4XX;
 import static com.redhat.cloud.notifications.events.HttpErrorType.HTTP_5XX;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -86,6 +87,30 @@ class EndpointErrorFromConnectorHelperTest {
         verify(endpointRepository, times(1)).incrementEndpointServerErrors(eq(endpoint.getId()), eq(4));
 
         verify(integrationDisabledNotifier, times(1)).notify(endpoint, HTTP_5XX, 503, 0);
+        assertMetrics(1, 0);
+    }
+
+    @Test
+    void testIncreaseServerErrorCountOnConnectionReset() {
+        final Endpoint endpoint = mockEndpointFromNotificationHistorySearch();
+
+        JsonObject payload = buildTestPayload(false, CONNECTION_RESET, 0);
+        endpointErrorFromConnectorHelper.manageEndpointDisablingIfNeeded(endpoint, payload);
+        verify(endpointRepository, times(1)).incrementEndpointServerErrors(eq(endpoint.getId()), eq(4));
+        verifyNoInteractions(integrationDisabledNotifier);
+        assertMetrics(0, 0);
+    }
+
+    @Test
+    void testIncreaseAndDisableServerErrorCountOnConnectionReset() {
+        final Endpoint endpoint = mockEndpointFromNotificationHistorySearch();
+        Mockito.when(endpointRepository.incrementEndpointServerErrors(eq(endpoint.getId()), anyInt())).thenReturn(true);
+
+        JsonObject payload = buildTestPayload(false, CONNECTION_RESET, 0);
+        endpointErrorFromConnectorHelper.manageEndpointDisablingIfNeeded(endpoint, payload);
+        verify(endpointRepository, times(1)).incrementEndpointServerErrors(eq(endpoint.getId()), eq(4));
+
+        verify(integrationDisabledNotifier, times(1)).notify(endpoint, CONNECTION_RESET, 0, 0);
         assertMetrics(1, 0);
     }
 
