@@ -518,32 +518,35 @@ public class EndpointResourceCommon {
                 "verification will be removed soon. Please enable SSL/TLS verification to continue using this integration, or contact Red Hat Support for assistance.");
     }
 
-    @Deprecated(forRemoval = true)
     protected void getOrCreateInternalEndpointCommonChecks(SystemSubscriptionProperties requestProps, RhIdPrincipal principal) {
-        if (requestProps.getGroupId() != null && requestProps.isOnlyAdmins()) {
+        getOrCreateInternalEndpointCommonChecks(requestProps.getGroupId(), requestProps.getGroupIds(), requestProps.isOnlyAdmins(), principal.getIdentity().rawIdentity);
+    }
+
+    protected void getOrCreateInternalEndpointCommonChecks(UUID groupId, Set<UUID> groupIds, boolean isOnlyAdmin, String rawIdentity) {
+        if ((groupId != null || (groupIds != null && !groupIds.isEmpty())) && isOnlyAdmin) {
             throw new BadRequestException("Cannot use RBAC groups and only admins in the same endpoint");
         }
 
-        if (requestProps.getGroupId() != null) {
-            boolean isValid = rbacGroupValidator.validate(requestProps.getGroupId(), principal.getIdentity().rawIdentity);
-            if (!isValid) {
-                throw new BadRequestException(String.format("Invalid RBAC group identified with id %s", requestProps.getGroupId()));
+        if ((groupId != null || (groupIds != null && !groupIds.isEmpty()))) {
+            Set<UUID> groupIdToValidate = new HashSet<>();
+            if (groupId != null) {
+                groupIdToValidate.add(groupId);
+            }
+            if (groupIds != null) {
+                groupIdToValidate.addAll(groupIds);
+            }
+            for (UUID grpId : groupIdToValidate) {
+                boolean isValid = rbacGroupValidator.validate(grpId, rawIdentity);
+                if (!isValid) {
+                    throw new BadRequestException(String.format("Invalid RBAC group identified with id %s", grpId));
+                }
             }
         }
     }
 
     @Deprecated(forRemoval = true)
     protected void getOrCreateInternalEndpointCommonChecks(RequestSystemSubscriptionProperties requestProps, RhIdPrincipal principal) {
-        if (requestProps.getGroupId() != null && requestProps.isOnlyAdmins()) {
-            throw new BadRequestException("Cannot use RBAC groups and only admins in the same endpoint");
-        }
-
-        if (requestProps.getGroupId() != null) {
-            boolean isValid = rbacGroupValidator.validate(requestProps.getGroupId(), principal.getIdentity().rawIdentity);
-            if (!isValid) {
-                throw new BadRequestException(String.format("Invalid RBAC group identified with id %s", requestProps.getGroupId()));
-            }
-        }
+        getOrCreateInternalEndpointCommonChecks(requestProps.getGroupId(), null, requestProps.isOnlyAdmins(), principal.getIdentity().rawIdentity);
     }
 
     protected Response deleteEndpoint(SecurityContext sec, UUID id) {

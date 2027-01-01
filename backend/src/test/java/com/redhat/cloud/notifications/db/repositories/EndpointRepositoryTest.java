@@ -20,6 +20,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Optional;
@@ -381,5 +382,75 @@ public class EndpointRepositoryTest {
         assertEquals(1, endpoints.size());
         Assertions.assertNotNull(endpoints.getFirst().getProperties(SystemSubscriptionProperties.class));
         Assertions.assertTrue(endpoints.getFirst().getProperties(SystemSubscriptionProperties.class).isOnlyAdmins());
+    }
+
+    @Test
+    void updateEndpointDerivesGroupIdFromGroupIdsWhenGroupIdMissing() {
+        String orgId = "update-ep-" + UUID.randomUUID().toString().substring(0, 8);
+
+        Endpoint endpoint = resourceHelpers.createEndpoint(DEFAULT_ACCOUNT_ID, orgId, EndpointType.EMAIL_SUBSCRIPTION,
+            null, "Email integration", "desc", new SystemSubscriptionProperties(), true);
+
+        // Multiple target groups without an explicit legacy groupId.
+        Set<UUID> groupIds = Set.of(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+        SystemSubscriptionProperties updatedProps = new SystemSubscriptionProperties();
+        updatedProps.setOnlyAdmins(true);
+        updatedProps.setGroupId(null);
+        updatedProps.setGroupIds(groupIds);
+        endpoint.setProperties(updatedProps);
+
+        assertEquals(true, endpointRepository.updateEndpoint(endpoint));
+
+        SystemSubscriptionProperties stored = endpointRepository.getEndpoint(orgId, endpoint.getId())
+            .getProperties(SystemSubscriptionProperties.class);
+        // The legacy groupId is back-filled with the lowest of the targeted groupIds.
+        assertEquals(Collections.min(groupIds), stored.getGroupId());
+        assertEquals(groupIds, stored.getGroupIds());
+    }
+
+    @Test
+    void updateEndpointKeepsExplicitGroupIdOverGroupIds() {
+        String orgId = "update-ep-" + UUID.randomUUID().toString().substring(0, 8);
+
+        Endpoint endpoint = resourceHelpers.createEndpoint(DEFAULT_ACCOUNT_ID, orgId, EndpointType.DRAWER,
+            null, "Drawer integration", "desc", new SystemSubscriptionProperties(), true);
+
+        UUID explicitGroupId = UUID.randomUUID();
+        Set<UUID> groupIds = Set.of(UUID.randomUUID(), UUID.randomUUID());
+        SystemSubscriptionProperties updatedProps = new SystemSubscriptionProperties();
+        updatedProps.setGroupId(explicitGroupId);
+        updatedProps.setGroupIds(groupIds);
+        endpoint.setProperties(updatedProps);
+
+        assertEquals(true, endpointRepository.updateEndpoint(endpoint));
+
+        SystemSubscriptionProperties stored = endpointRepository.getEndpoint(orgId, endpoint.getId())
+            .getProperties(SystemSubscriptionProperties.class);
+        // An explicit groupId must not be overwritten by the groupIds minimum.
+        assertEquals(explicitGroupId, stored.getGroupId());
+        assertEquals(groupIds, stored.getGroupIds());
+    }
+
+    @Test
+    void updateEndpointLeavesGroupIdNullWhenNoGroupsProvided() {
+        String orgId = "update-ep-" + UUID.randomUUID().toString().substring(0, 8);
+
+        SystemSubscriptionProperties initialProps = new SystemSubscriptionProperties();
+        initialProps.setGroupId(UUID.randomUUID());
+        Endpoint endpoint = resourceHelpers.createEndpoint(DEFAULT_ACCOUNT_ID, orgId, EndpointType.EMAIL_SUBSCRIPTION,
+            null, "Email integration", "desc", initialProps, true);
+
+        // Neither a legacy groupId nor any groupIds are provided on update.
+        SystemSubscriptionProperties updatedProps = new SystemSubscriptionProperties();
+        updatedProps.setGroupId(null);
+        updatedProps.setGroupIds(null);
+        endpoint.setProperties(updatedProps);
+
+        assertEquals(true, endpointRepository.updateEndpoint(endpoint));
+
+        SystemSubscriptionProperties stored = endpointRepository.getEndpoint(orgId, endpoint.getId())
+            .getProperties(SystemSubscriptionProperties.class);
+        Assertions.assertNull(stored.getGroupId());
+        Assertions.assertTrue(stored.getGroupIds() == null || stored.getGroupIds().isEmpty());
     }
 }
