@@ -9,7 +9,7 @@
     "@patternfly/react-icons": "6.7.0",
     "@patternfly/react-table": "6.7.0",
     "buffer": "^6.0.3",
-    "immer": "11.2.15",
+    "immer": "11.2.26",
     "monaco-editor": "0.58.0",
     "openapi2typescript": "0.2.1",
     "react": "19.3.1",
